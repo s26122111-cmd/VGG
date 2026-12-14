@@ -8,7 +8,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- FontAwesome Icons for additional flair -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <!-- Google Fonts: Share Tech Mono & VT323 for Y2K/Cyber aesthetics -->
+    <!-- Google Fonts: Share Tech Mono & Orbitron for Y2K/Cyber aesthetics -->
     <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
     
     <style>
@@ -17,7 +17,6 @@
             --neon-cyan: #00f3ff;
             --neon-purple: #b026ff;
             --neon-green: #00ff88;
-            --neon-gold: #ffd700;
             --cyber-dark: #0a0a12;
             --glass-bg: rgba(18, 18, 30, 0.65);
             --glass-border: rgba(0, 243, 255, 0.2);
@@ -130,17 +129,6 @@
             box-shadow: 0 0 20px rgba(0, 255, 136, 0.5), inset 0 0 15px rgba(0, 255, 136, 0.2);
         }
 
-        /* Final Boss Gold Hover Style */
-        .mission-btn-gold {
-            border-color: rgba(255, 215, 0, 0.5);
-            box-shadow: 0 0 15px rgba(255, 215, 0, 0.15);
-        }
-
-        .mission-btn-gold:hover {
-            border-color: var(--neon-gold);
-            box-shadow: 0 0 25px rgba(255, 215, 0, 0.6), inset 0 0 15px rgba(255, 215, 0, 0.25);
-        }
-
         /* Cyberpunk Glitch Effect for Title */
         .glitch-text {
             text-shadow: 2px 2px var(--neon-pink), -2px -2px var(--neon-cyan);
@@ -169,7 +157,7 @@
             
             <!-- Top Cyber Decorative Elements -->
             <div class="absolute top-2 left-4 text-xs text-cyan-400 tracking-widest opacity-70">
-                [ SYS_STATUS: MAX_LEVEL ]
+                [ SYS_STATUS: ALL_UNLOCKED ]
             </div>
             <div class="absolute top-2 right-4 text-xs text-pink-500 tracking-widest opacity-70">
                 [ VER: 2026.1.0 ]
@@ -182,7 +170,7 @@
                     alt="Developer Avatar" 
                     class="w-28 h-28 sm:w-36 sm:h-36 rounded-full object-cover border-2 border-cyan-400 avatar-glow mx-auto transition-transform duration-300 hover:scale-105"
                 >
-                <div class="absolute bottom-1 right-1 bg-gradient-to-r from-amber-500 to-pink-600 text-white text-xs px-2 py-0.5 rounded-full border border-white font-bold animate-pulse">
+                <div class="absolute bottom-1 right-1 bg-pink-600 text-white text-xs px-2 py-0.5 rounded-full border border-white font-bold animate-pulse">
                     LV. 16
                 </div>
             </div>
@@ -196,10 +184,10 @@
             </p>
 
             <!-- Progress Bar / Mission Level -->
-            <div class="w-full max-w-xs mx-auto mt-6 bg-gray-800 rounded-full h-3 border border-cyan-400/50 overflow-hidden relative">
-                <div class="bg-gradient-to-r from-cyan-400 via-pink-500 to-amber-400 h-full rounded-full transition-all duration-500" style="width: 100%;"></div>
+            <div class="w-full max-w-xs mx-auto mt-6 bg-gray-800 rounded-full h-3 border border-gray-700 overflow-hidden relative">
+                <div class="bg-gradient-to-r from-cyan-400 via-pink-500 to-emerald-400 h-full rounded-full transition-all duration-500" style="width: 100%;"></div>
                 <span class="absolute inset-0 flex items-center justify-center text-[9px] font-bold text-white uppercase tracking-wider drop-shadow">
-                    Quest Progress: 16 / 16 (100.00%)
+                    Quest Progress: 16 / 16 (100%)
                 </span>
             </div>
         </div>
@@ -209,14 +197,14 @@
     <main class="w-full max-w-5xl mx-auto z-10 mb-12">
         <div class="text-center mb-6">
             <h2 class="text-lg sm:text-xl font-bold tracking-widest text-cyan-400 uppercase inline-block border-b-2 border-pink-500 pb-1">
-                <i class="fa-solid fa-gamepad mr-2"></i>任務地圖 / ALL MISSIONS UNLOCKED
+                <i class="fa-solid fa-gamepad mr-2"></i>任務地圖 / SELECT MISSION
             </h2>
         </div>
 
         <!-- 16 Grid Container (Responsive: 1 col on mobile, 2 on tablet, 4 on desktop) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
             
-            <!-- Mission 1 -->
+            <!-- Week 01 -->
             <a href="w1/index.html" class="mission-btn mission-btn-unlocked rounded-xl p-4 flex flex-col justify-between group h-32 border">
                 <div class="flex justify-between items-start">
                     <span class="text-xs font-bold text-cyan-400 tracking-wider">WEEK 01</span>
@@ -225,9 +213,7 @@
                     </span>
                 </div>
                 <div class="my-auto">
-                    <h3 class="text-base font-bold text-white group-hover:text-cyan-300 transition-colors">
-                        數位名片
-                    </h3>
+                    <h3 class="text-base font-bold text-white group-hover:text-cyan-300 transition-colors">數位名片</h3>
                     <p class="text-xs text-gray-400 mt-1">個人簡介與聯絡資訊卡</p>
                 </div>
                 <div class="text-right text-xs text-cyan-400 font-bold group-hover:translate-x-1 transition-transform">
@@ -235,7 +221,7 @@
                 </div>
             </a>
 
-            <!-- Mission 2 -->
+            <!-- Week 02 -->
             <a href="w2/index.html" class="mission-btn mission-btn-unlocked mission-btn-pink rounded-xl p-4 flex flex-col justify-between group h-32 border">
                 <div class="flex justify-between items-start">
                     <span class="text-xs font-bold text-pink-400 tracking-wider">WEEK 02</span>
@@ -244,9 +230,7 @@
                     </span>
                 </div>
                 <div class="my-auto">
-                    <h3 class="text-base font-bold text-white group-hover:text-pink-300 transition-colors">
-                        今天吃甚麼?
-                    </h3>
+                    <h3 class="text-base font-bold text-white group-hover:text-pink-300 transition-colors">今天吃甚麼?</h3>
                     <p class="text-xs text-gray-400 mt-1">美食隨機抽籤與選擇器</p>
                 </div>
                 <div class="text-right text-xs text-pink-400 font-bold group-hover:translate-x-1 transition-transform">
@@ -254,5 +238,251 @@
                 </div>
             </a>
 
-            <!-- Mission 3 -->
-            <a href="w3/index.html" class="mission-btn mission-btn-unlocked mission-btn-purple rounded-xl p-4 flex flex-col justify-between group h-
+            <!-- Week 03 -->
+            <a href="w3/index.html" class="mission-btn mission-btn-unlocked mission-btn-purple rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-purple-400 tracking-wider">WEEK 03</span>
+                    <span class="bg-purple-500/20 text-purple-300 text-[10px] px-2 py-0.5 rounded-full border border-purple-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-purple-300 transition-colors">迷因產生器</h3>
+                    <p class="text-xs text-gray-400 mt-1">熱門迷因文字與圖片產生器</p>
+                </div>
+                <div class="text-right text-xs text-purple-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 04 -->
+            <a href="w4/index.html" class="mission-btn mission-btn-unlocked mission-btn-green rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-emerald-400 tracking-wider">WEEK 04</span>
+                    <span class="bg-emerald-500/20 text-emerald-300 text-[10px] px-2 py-0.5 rounded-full border border-emerald-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-emerald-300 transition-colors">悄悄話</h3>
+                    <p class="text-xs text-gray-400 mt-1">匿名留言與訊息傳達板</p>
+                </div>
+                <div class="text-right text-xs text-emerald-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 05 -->
+            <a href="w5/index.html" class="mission-btn mission-btn-unlocked rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-cyan-400 tracking-wider">WEEK 05</span>
+                    <span class="bg-cyan-500/20 text-cyan-300 text-[10px] px-2 py-0.5 rounded-full border border-cyan-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-cyan-300 transition-colors">Week 5 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 5 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-cyan-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 06 -->
+            <a href="w6/index.html" class="mission-btn mission-btn-unlocked mission-btn-pink rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-pink-400 tracking-wider">WEEK 06</span>
+                    <span class="bg-pink-500/20 text-pink-300 text-[10px] px-2 py-0.5 rounded-full border border-pink-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-pink-300 transition-colors">Week 6 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 6 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-pink-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 07 -->
+            <a href="w7/index.html" class="mission-btn mission-btn-unlocked mission-btn-purple rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-purple-400 tracking-wider">WEEK 07</span>
+                    <span class="bg-purple-500/20 text-purple-300 text-[10px] px-2 py-0.5 rounded-full border border-purple-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-purple-300 transition-colors">Week 7 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 7 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-purple-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 08 -->
+            <a href="w8/index.html" class="mission-btn mission-btn-unlocked mission-btn-green rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-emerald-400 tracking-wider">WEEK 08</span>
+                    <span class="bg-emerald-500/20 text-emerald-300 text-[10px] px-2 py-0.5 rounded-full border border-emerald-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-emerald-300 transition-colors">Week 8 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 8 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-emerald-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 09 -->
+            <a href="w9/index.html" class="mission-btn mission-btn-unlocked rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-cyan-400 tracking-wider">WEEK 09</span>
+                    <span class="bg-cyan-500/20 text-cyan-300 text-[10px] px-2 py-0.5 rounded-full border border-cyan-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-cyan-300 transition-colors">Week 9 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 9 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-cyan-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 10 -->
+            <a href="w10/index.html" class="mission-btn mission-btn-unlocked mission-btn-pink rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-pink-400 tracking-wider">WEEK 10</span>
+                    <span class="bg-pink-500/20 text-pink-300 text-[10px] px-2 py-0.5 rounded-full border border-pink-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-pink-300 transition-colors">Week 10 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 10 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-pink-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 11 -->
+            <a href="w11/index.html" class="mission-btn mission-btn-unlocked mission-btn-purple rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-purple-400 tracking-wider">WEEK 11</span>
+                    <span class="bg-purple-500/20 text-purple-300 text-[10px] px-2 py-0.5 rounded-full border border-purple-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-purple-300 transition-colors">Week 11 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 11 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-purple-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 12 -->
+            <a href="w12/index.html" class="mission-btn mission-btn-unlocked mission-btn-green rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-emerald-400 tracking-wider">WEEK 12</span>
+                    <span class="bg-emerald-500/20 text-emerald-300 text-[10px] px-2 py-0.5 rounded-full border border-emerald-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-emerald-300 transition-colors">Week 12 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 12 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-emerald-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 13 -->
+            <a href="w13/index.html" class="mission-btn mission-btn-unlocked rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-cyan-400 tracking-wider">WEEK 13</span>
+                    <span class="bg-cyan-500/20 text-cyan-300 text-[10px] px-2 py-0.5 rounded-full border border-cyan-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-cyan-300 transition-colors">Week 13 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 13 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-cyan-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 14 -->
+            <a href="w14/index.html" class="mission-btn mission-btn-unlocked mission-btn-pink rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-pink-400 tracking-wider">WEEK 14</span>
+                    <span class="bg-pink-500/20 text-pink-300 text-[10px] px-2 py-0.5 rounded-full border border-pink-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-pink-300 transition-colors">Week 14 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 14 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-pink-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 15 -->
+            <a href="w15/index.html" class="mission-btn mission-btn-unlocked mission-btn-purple rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-purple-400 tracking-wider">WEEK 15</span>
+                    <span class="bg-purple-500/20 text-purple-300 text-[10px] px-2 py-0.5 rounded-full border border-purple-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-purple-300 transition-colors">Week 15 任務</h3>
+                    <p class="text-xs text-gray-400 mt-1">第 15 週網頁程式作品</p>
+                </div>
+                <div class="text-right text-xs text-purple-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+            <!-- Week 16 -->
+            <a href="w16/index.html" class="mission-btn mission-btn-unlocked mission-btn-green rounded-xl p-4 flex flex-col justify-between group h-32 border">
+                <div class="flex justify-between items-start">
+                    <span class="text-xs font-bold text-emerald-400 tracking-wider">WEEK 16</span>
+                    <span class="bg-emerald-500/20 text-emerald-300 text-[10px] px-2 py-0.5 rounded-full border border-emerald-400/30">
+                        <i class="fa-solid fa-unlock mr-1"></i>已解鎖
+                    </span>
+                </div>
+                <div class="my-auto">
+                    <h3 class="text-base font-bold text-white group-hover:text-emerald-300 transition-colors">Week 16 - 期末專題</h3>
+                    <p class="text-xs text-gray-400 mt-1">終極關卡網頁作品</p>
+                </div>
+                <div class="text-right text-xs text-emerald-400 font-bold group-hover:translate-x-1 transition-transform">
+                    ENTER MISSION <i class="fa-solid fa-arrow-right ml-1"></i>
+                </div>
+            </a>
+
+        </div>
+    </main>
+
+    <!-- Footer Section -->
+    <footer class="w-full text-center text-xs text-gray-500 z-10 py-4">
+        <p class="tracking-widest">© 2026 WEB PROGRAMMING COURSE // DESIGNED WITH Y2K CYBER AESTHETIC</p>
+    </footer>
+
+</body>
+</html>
