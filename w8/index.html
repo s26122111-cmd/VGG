@@ -1216,8 +1216,10 @@
         renderMpUI();
       }
 
+      let joinTimeout = null;
       function joinMpRoom(room, name) {
         leaveMpRoom();
+        if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
         mpRoomCode = (room || 'DAWN3D').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
         if (!mpRoomCode) mpRoomCode = 'DAWN3D';
         myPeerName = (name || '烘焙師').trim();
@@ -1228,11 +1230,61 @@
         const hostId = 'dawn-bakery-room-' + mpRoomCode;
         $('mp-status-text').textContent = `正在連線房間 ${mpRoomCode}...`;
 
+        const peerOpts = {
+          debug: 1,
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' },
+              { urls: 'stun:stun2.l.google.com:19302' }
+            ]
+          }
+        };
+
+        // 設定 10 秒連線超時提示
+        joinTimeout = setTimeout(() => {
+          if (!isHost && (!hostConn || !hostConn.open)) {
+            $('mp-status-text').textContent = `連線超時：請確認房主仍在線上，或換一個房號重新建立。`;
+          }
+        }, 10000);
+
+        const connectAsClient = () => {
+          const pClient = new Peer(undefined, peerOpts);
+          peerInstance = pClient;
+          isHost = false;
+
+          pClient.on('open', () => {
+            $('mp-status-text').textContent = `正在加入房主（${mpRoomCode}）...`;
+            const conn = pClient.connect(hostId, { reliable: true, serialization: 'json' });
+            hostConn = conn;
+            conn.on('open', () => {
+              if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+              $('btn-mp-leave').classList.remove('hidden');
+              $('mp-status-text').textContent = `✅ 已加入房間：${mpRoomCode}（連線成功！）`;
+              conn.send({ type: 'POS', sender: myPeerId, name: myPeerName, x: +camera.position.x.toFixed(2), z: +camera.position.z.toFixed(2), yaw: +yaw.toFixed(2) });
+              renderMpUI();
+            });
+            conn.on('data', (data) => handleIncomingMpData(data, conn));
+            conn.on('error', () => {
+              $('mp-status-text').textContent = '加入房主失敗，請確認房號是否正確';
+            });
+            conn.on('close', () => {
+              $('mp-status-text').textContent = '與房主斷線，請重新點擊「加入 / 連線」';
+              hostConn = null;
+            });
+          });
+          pClient.on('error', (e) => {
+            if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+            $('mp-status-text').textContent = `連線失敗 (${e && e.type ? e.type : 'unknown'})，請稍後再試`;
+          });
+        };
+
         // 嘗試以房主 ID 建立房間
-        const pHost = new Peer(hostId, { debug: 0 });
+        const pHost = new Peer(hostId, peerOpts);
         peerInstance = pHost;
 
         pHost.on('open', () => {
+          if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
           isHost = true;
           $('btn-mp-leave').classList.remove('hidden');
           $('mp-status-text').textContent = `👑 已建立房間：${mpRoomCode}（等待朋友輸入房號加入）`;
@@ -1243,7 +1295,7 @@
           conn.on('open', () => {
             clientConns.set(conn.peer, conn);
             conn.send({ type: 'STATE', sender: myPeerId, payload: state });
-            conn.send({ type: 'POS', sender: myPeerId, name: myPeerName, x: camera.position.x, z: camera.position.z, yaw });
+            conn.send({ type: 'POS', sender: myPeerId, name: myPeerName, x: +camera.position.x.toFixed(2), z: +camera.position.z.toFixed(2), yaw: +yaw.toFixed(2) });
           });
           conn.on('data', (data) => handleIncomingMpData(data, conn));
           conn.on('close', () => clientConns.delete(conn.peer));
@@ -1253,43 +1305,42 @@
           // 如果房號已被使用，改以「成員」身分連向房主
           if (err && err.type === 'unavailable-id') {
             try { pHost.destroy(); } catch {}
-            const pClient = new Peer(undefined, { debug: 0 });
-            peerInstance = pClient;
-            isHost = false;
-
-            pClient.on('open', () => {
-              const conn = pClient.connect(hostId, { reliable: true });
-              hostConn = conn;
-              conn.on('open', () => {
-                $('btn-mp-leave').classList.remove('hidden');
-                $('mp-status-text').textContent = `✅ 已加入房間：${mpRoomCode}（連線成功！）`;
-                conn.send({ type: 'POS', sender: myPeerId, name: myPeerName, x: camera.position.x, z: camera.position.z, yaw });
-                renderMpUI();
-              });
-              conn.on('data', (data) => handleIncomingMpData(data, conn));
-              conn.on('close', () => {
-                $('mp-status-text').textContent = '與房主斷線，請重新加入';
-              });
-            });
-            pClient.on('error', () => {
-              $('mp-status-text').textContent = '連線失敗，請確認房號或稍後再試';
-            });
+            connectAsClient();
           } else {
-            $('mp-status-text').textContent = '連線發生錯誤，請稍後再試';
+            if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+            $('mp-status-text').textContent = `連線錯誤 (${err && err.type ? err.type : 'unknown'})，請稍後再試`;
           }
         });
       }
 
+      let lastSentX = NaN, lastSentZ = NaN, lastSentYaw = NaN, lastHeartbeat = 0;
       setInterval(() => {
         if (!peerInstance) return;
-        sendMpMessage({ type: 'POS', sender: myPeerId, name: myPeerName, x: camera.position.x, z: camera.position.z, yaw });
         const now = Date.now();
+        const moved = Math.abs(camera.position.x - lastSentX) > 0.015 ||
+                      Math.abs(camera.position.z - lastSentZ) > 0.015 ||
+                      Math.abs(yaw - lastSentYaw) > 0.025;
+        // 有移動/轉頭時即時發送，靜止時每 1.5 秒發一次心跳避免斷線誤判
+        if (moved || now - lastHeartbeat > 1500) {
+          lastSentX = camera.position.x;
+          lastSentZ = camera.position.z;
+          lastSentYaw = yaw;
+          lastHeartbeat = now;
+          sendMpMessage({
+            type: 'POS',
+            sender: myPeerId,
+            name: myPeerName,
+            x: +camera.position.x.toFixed(2),
+            z: +camera.position.z.toFixed(2),
+            yaw: +yaw.toFixed(2)
+          });
+        }
         remotePeers.forEach((p, id) => {
-          if (now - p.lastSeen > 5500) {
+          if (now - p.lastSeen > 6000) {
             scene.remove(p.mesh); p.tagEl.remove(); remotePeers.delete(id); renderMpUI();
           }
         });
-      }, 150);
+      }, 65);
 
       // ==========================================
       // 9. Baking Loop, News Ticker & Guide UI
@@ -1775,7 +1826,7 @@
         });
 
         remotePeers.forEach((p) => {
-          p.mesh.position.lerp(p.targetPos, Math.min(1, dt * 10));
+          p.mesh.position.lerp(p.targetPos, Math.min(1, dt * 16));
           p.mesh.rotation.y = p.yaw + Math.PI;
           animateHuman(p.mesh, dt, t, {});
           tmpVec.copy(p.mesh.position).add(new THREE.Vector3(0, 2.0, 0));
