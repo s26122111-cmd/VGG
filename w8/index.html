@@ -6,6 +6,7 @@
   <title>晨光麵包坊 3D：高細節圓潤擬真版 (Dawn Bakery 3D)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <style>
     :root {
       --panel-bg: rgba(34, 24, 18, 0.86);
@@ -460,11 +461,11 @@
   <div id="multi-modal" class="fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px] hidden items-center justify-center p-3">
     <div class="glass-panel max-w-sm w-full p-4 space-y-3 text-xs">
       <div class="flex items-center justify-between">
-        <div class="text-sm font-black">🌐 多人合作連線（免伺服器）</div>
+        <div class="text-sm font-black">🌐 跨裝置多人連線（PeerJS）</div>
         <button id="btn-close-multi" class="btn-b btn-ghost px-2.5 py-1 text-xs">關閉</button>
       </div>
       <p class="text-[11px] text-[#cbb192] leading-snug">
-        開啟同網址的多個分頁或視窗，輸入相同「房間代碼」即可即時同步 3D 玩家位置、麵包庫存、定價與開店狀態（可在 GitHub Pages 正常運行）。
+        支援<b>不同手機 / 電腦跨網路即時連線</b>（免伺服器，GitHub Pages 直接可用）！第一位建立房號的玩家為房主，朋友打開連結後輸入相同「房號」即可加入一起玩。
       </p>
       <div class="space-y-2 bg-[#2a1d15] p-3 rounded-xl border border-[#c99b63]/30">
         <div>
@@ -502,391 +503,80 @@
       const $ = (id) => document.getElementById(id);
 
       // ==========================================
-      // 1. Custom Organic & Rounded Geometry Helpers
-      // ==========================================
-      /**
-       * Smooth beveled rounded box using ExtrudeGeometry with rounded Shape corners.
-       * Eliminates harsh 90-degree square corners on furniture, counters, and appliances.
-       */
-      function makeRoundedBox(w, h, d, r = 0.06, smoothness = 4) {
-        const rr = Math.min(r, w * 0.45, h * 0.45, d * 0.45);
-        const shape = new THREE.Shape();
-        const hw = w / 2 - rr, hd = d / 2 - rr;
-        shape.moveTo(-hw, -hd - rr);
-        shape.lineTo(hw, -hd - rr);
-        shape.quadraticCurveTo(hw + rr, -hd - rr, hw + rr, -hd);
-        shape.lineTo(hw + rr, hd);
-        shape.quadraticCurveTo(hw + rr, hd + rr, hw, hd + rr);
-        shape.lineTo(-hw, hd + rr);
-        shape.quadraticCurveTo(-hw - rr, hd + rr, -hw - rr, hd);
-        shape.lineTo(-hw - rr, -hd);
-        shape.quadraticCurveTo(-hw - rr, -hd - rr, -hw, -hd - rr);
-
-        const geo = new THREE.ExtrudeGeometry(shape, {
-          depth: Math.max(0.01, h - rr * 2),
-          bevelEnabled: true,
-          bevelThickness: rr,
-          bevelSize: rr * 0.9,
-          bevelSegments: smoothness,
-          curveSegments: smoothness * 2
-        });
-        geo.rotateX(-Math.PI / 2);
-        geo.center();
-        return geo;
-      }
-
-      /**
-       * Turned wooden pedestal/table leg via LatheGeometry.
-       */
-      function makeTurnedLegGeo(height = 0.85, baseR = 0.055) {
-        const pts = [
-          new THREE.Vector2(0.001, 0),
-          new THREE.Vector2(baseR * 0.9, 0.02),
-          new THREE.Vector2(baseR * 0.65, height * 0.14),
-          new THREE.Vector2(baseR * 1.15, height * 0.28),
-          new THREE.Vector2(baseR * 0.62, height * 0.48),
-          new THREE.Vector2(baseR * 0.95, height * 0.68),
-          new THREE.Vector2(baseR * 0.65, height * 0.86),
-          new THREE.Vector2(baseR * 1.05, height),
-          new THREE.Vector2(0.001, height)
-        ];
-        return new THREE.LatheGeometry(pts, 18);
-      }
-
-      /**
-       * Ceramic mixing bowl via LatheGeometry.
-       */
-      function makeCeramicBowl(radius = 0.26, height = 0.18, color = 0xf2e7d5) {
-        const pts = [
-          new THREE.Vector2(0.001, 0),
-          new THREE.Vector2(radius * 0.52, 0.01),
-          new THREE.Vector2(radius * 0.84, height * 0.42),
-          new THREE.Vector2(radius, height * 0.92),
-          new THREE.Vector2(radius * 1.04, height),
-          new THREE.Vector2(radius * 0.93, height),
-          new THREE.Vector2(radius * 0.78, height * 0.45),
-          new THREE.Vector2(radius * 0.45, 0.03),
-          new THREE.Vector2(0.001, 0.028)
-        ];
-        const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.26, metalness: 0.04, side: THREE.DoubleSide });
-        const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), mat);
-        m.castShadow = true; m.receiveShadow = true;
-        return m;
-      }
-
-      /**
-       * Glass ingredient jar with tapered cork stopper via LatheGeometry.
-       */
-      function makeCorkJar(fillColor = 0xf7efe0, fillRatio = 0.72, scale = 1.0) {
-        const g = new THREE.Group();
-        const jarPts = [
-          new THREE.Vector2(0.001, 0),
-          new THREE.Vector2(0.075, 0.01),
-          new THREE.Vector2(0.088, 0.04),
-          new THREE.Vector2(0.088, 0.21),
-          new THREE.Vector2(0.056, 0.25),
-          new THREE.Vector2(0.062, 0.27)
-        ];
-        const glass = new THREE.Mesh(
-          new THREE.LatheGeometry(jarPts, 20),
-          new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, roughness: 0.12, metalness: 0.08, side: THREE.DoubleSide })
-        );
-        g.add(glass);
-
-        const fill = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.078, 0.078, 0.19 * fillRatio, 16),
-          new THREE.MeshStandardMaterial({ color: fillColor, roughness: 0.9 })
-        );
-        fill.position.y = (0.19 * fillRatio) / 2 + 0.015;
-        g.add(fill);
-
-        const cork = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.054, 0.046, 0.055, 16),
-          new THREE.MeshStandardMaterial({ color: 0xb98552, roughness: 0.95 })
-        );
-        cork.position.y = 0.27; cork.castShadow = true;
-        g.add(cork);
-        g.scale.setScalar(scale);
-        return g;
-      }
-
-      /**
-       * Vintage flared enamel/brass pendant lamp with cord and glowing filament bulb.
-       */
-      function makePendantLamp(x, y, z) {
-        const g = new THREE.Group();
-        g.position.set(x, y, z);
-
-        const cordLen = Math.max(0.4, 4.35 - y);
-        const cordCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, cordLen, 0),
-          new THREE.Vector3(0.015, cordLen * 0.5, 0.01),
-          new THREE.Vector3(0, 0.18, 0)
-        ]);
-        const cord = new THREE.Mesh(
-          new THREE.TubeGeometry(cordCurve, 10, 0.01, 6, false),
-          new THREE.MeshStandardMaterial({ color: 0x261e1a, roughness: 0.85 })
-        );
-        g.add(cord);
-
-        const shadePts = [
-          new THREE.Vector2(0.045, 0.19),
-          new THREE.Vector2(0.07, 0.13),
-          new THREE.Vector2(0.18, 0.06),
-          new THREE.Vector2(0.28, 0.0)
-        ];
-        const shade = new THREE.Mesh(
-          new THREE.LatheGeometry(shadePts, 28),
-          new THREE.MeshStandardMaterial({ color: 0xc89a49, roughness: 0.34, metalness: 0.65, side: THREE.DoubleSide })
-        );
-        shade.castShadow = true;
-        g.add(shade);
-
-        const bulb = new THREE.Mesh(
-          new THREE.SphereGeometry(0.055, 14, 12),
-          new THREE.MeshBasicMaterial({ color: 0xffe8a3 })
-        );
-        bulb.position.y = 0.05;
-        g.add(bulb);
-
-        const light = new THREE.PointLight(0xffae57, 1.35, 8.2, 2);
-        light.position.set(0, -0.05, 0);
-        g.add(light);
-
-        return g;
-      }
-
-      /**
-       * Woven oval bread basket with curved arched TubeGeometry rim & handles.
-       */
-      function makeWovenBasket(w = 0.62, d = 0.42, h = 0.11) {
-        const g = new THREE.Group();
-        const wickerMat = new THREE.MeshStandardMaterial({ color: 0xb98249, roughness: 0.9 });
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.44, w * 0.36, h, 24), wickerMat);
-        base.scale.set(1, 1, d / w);
-        base.position.y = h / 2;
-        base.castShadow = true; base.receiveShadow = true;
-        g.add(base);
-
-        // Curved woven rim tube
-        const rimPts = [];
-        for (let i = 0; i <= 24; i++) {
-          const a = (i / 24) * Math.PI * 2;
-          rimPts.push(new THREE.Vector3(Math.cos(a) * w * 0.44, h + 0.01, Math.sin(a) * d * 0.44));
-        }
-        const rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rimPts, true), 28, 0.018, 8, true), wickerMat);
-        g.add(rim);
-
-        // Side handles
-        [-1, 1].forEach((side) => {
-          const hc = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(side * w * 0.42, h, -0.08),
-            new THREE.Vector3(side * w * 0.5, h + 0.08, 0),
-            new THREE.Vector3(side * w * 0.42, h, 0.08)
-          ]);
-          g.add(new THREE.Mesh(new THREE.TubeGeometry(hc, 10, 0.013, 6, false), wickerMat));
-        });
-        return g;
-      }
-
-      /**
-       * Sculpted Organic Breads (NO plain boxes or plain spheres!).
-       */
-      function makeSculptedBread(type, scale = 1.0) {
-        const g = new THREE.Group();
-        if (type === 'croissant') {
-          const glazeMat = new THREE.MeshStandardMaterial({ color: 0xd18a32, roughness: 0.34, metalness: 0.06 });
-          const segs = 7;
-          for (let i = 0; i < segs; i++) {
-            const t = i / (segs - 1);
-            const angle = (t - 0.5) * 2.25;
-            const r = 0.042 + Math.sin(t * Math.PI) * 0.048;
-            const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), glazeMat);
-            seg.position.set(Math.sin(angle) * 0.145, 0.055 + Math.sin(t * Math.PI) * 0.015, Math.cos(angle) * 0.065 - 0.06);
-            seg.rotation.y = angle;
-            seg.scale.set(1.05, 0.86, 1.32);
-            seg.castShadow = true;
-            g.add(seg);
-          }
-        } else if (type === 'baguette') {
-          const crustMat = new THREE.MeshStandardMaterial({ color: 0xc98838, roughness: 0.78 });
-          const scoreMat = new THREE.MeshStandardMaterial({ color: 0x6e3d12, roughness: 0.92 });
-          const curve = new THREE.CatmullRomCurve3([
-            new THREE.Vector3(-0.24, 0.048, -0.02),
-            new THREE.Vector3(-0.08, 0.054, 0.02),
-            new THREE.Vector3(0.08, 0.054, 0.015),
-            new THREE.Vector3(0.24, 0.046, -0.025)
-          ]);
-          const body = new THREE.Mesh(new THREE.TubeGeometry(curve, 22, 0.054, 12, false), crustMat);
-          body.scale.set(1, 0.82, 1.0);
-          body.castShadow = true;
-          g.add(body);
-          // Tapered rounded end caps
-          [-0.24, 0.24].forEach((x) => {
-            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.044, 10, 10), crustMat);
-            cap.position.set(x, 0.042, -0.022); cap.scale.set(1.15, 0.78, 0.92);
-            g.add(cap);
-          });
-          // 4 diagonal score marks
-          for (let i = 0; i < 4; i++) {
-            const s = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.012, 0.016), scoreMat);
-            s.position.set(-0.14 + i * 0.095, 0.086, 0.005);
-            s.rotation.y = 0.52;
-            g.add(s);
-          }
-        } else if (type === 'toast') {
-          // Shokupan pillow crown loaf
-          const sideMat = new THREE.MeshStandardMaterial({ color: 0xe6c182, roughness: 0.8 });
-          const topMat = new THREE.MeshStandardMaterial({ color: 0xb9712b, roughness: 0.55 });
-          const base = new THREE.Mesh(makeRoundedBox(0.24, 0.14, 0.16, 0.032, 3), sideMat);
-          base.position.y = 0.07; base.castShadow = true;
-          g.add(base);
-          [-0.068, 0, 0.068].forEach((x) => {
-            const dome = new THREE.Mesh(new THREE.SphereGeometry(0.068, 16, 12), topMat);
-            dome.position.set(x, 0.155, 0);
-            dome.scale.set(0.96, 0.85, 1.12);
-            dome.castShadow = true;
-            g.add(dome);
-          });
-        } else {
-          // Melonpan with sculpted diamond-grid crust ridges
-          const bunMat = new THREE.MeshStandardMaterial({ color: 0xebb965, roughness: 0.62 });
-          const ridgeMat = new THREE.MeshStandardMaterial({ color: 0xd4963f, roughness: 0.45, metalness: 0.05 });
-          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.115, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.65), bunMat);
-          dome.position.y = 0.025; dome.scale.set(1.06, 0.92, 1.06); dome.castShadow = true;
-          g.add(dome);
-          for (let i = -2; i <= 2; i++) {
-            const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.008, 6, 18, Math.PI), ridgeMat);
-            r1.position.set(0, 0.025, i * 0.032);
-            r1.rotation.y = 0.72;
-            g.add(r1);
-            const r2 = r1.clone();
-            r2.rotation.y = -0.72;
-            g.add(r2);
-          }
-        }
-        g.scale.setScalar(scale);
-        return g;
-      }
-
-      // ==========================================
-      // 2. Web Audio API SFX & Multi-Archetype TTS
-      // ==========================================
-      let audioCtx = null;
-      let ttsEnabled = true;
-      let lastTtsTime = 0;
-
-      function ensureAudio() {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        return audioCtx;
-      }
-
-      function playSound(type) {
-        const ctx = ensureAudio(); if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const g = ctx.createGain();
-        osc.connect(g); g.connect(ctx.destination);
-        if (type === 'cash') {
-          osc.type = 'triangle'; osc.frequency.setValueAtTime(720, now); osc.frequency.setValueAtTime(1060, now + 0.08);
-          g.gain.setValueAtTime(0.12, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-          osc.start(now); osc.stop(now + 0.24);
-        } else if (type === 'ding') {
-          osc.type = 'sine'; osc.frequency.setValueAtTime(880, now); osc.frequency.exponentialRampToValueAtTime(1320, now + 0.22);
-          g.gain.setValueAtTime(0.1, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
-          osc.start(now); osc.stop(now + 0.38);
-        } else if (type === 'news') {
-          osc.type = 'sine'; osc.frequency.setValueAtTime(520, now); osc.frequency.setValueAtTime(660, now + 0.12);
-          g.gain.setValueAtTime(0.07, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
-          osc.start(now); osc.stop(now + 0.32);
-        } else if (type === 'step') {
-          osc.type = 'sine'; osc.frequency.setValueAtTime(105, now); osc.frequency.exponentialRampToValueAtTime(50, now + 0.05);
-          g.gain.setValueAtTime(0.025, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-          osc.start(now); osc.stop(now + 0.06);
-        } else {
-          osc.type = 'triangle'; osc.frequency.setValueAtTime(320, now); osc.frequency.exponentialRampToValueAtTime(160, now + 0.09);
-          g.gain.setValueAtTime(0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-          osc.start(now); osc.stop(now + 0.1);
-        }
-      }
-
-      function speakZh(text, pitch = 1.0, rate = 1.05) {
-        if (!ttsEnabled || !('speechSynthesis' in window)) return;
-        const now = Date.now();
-        if (now - lastTtsTime < 1500) return;
-        lastTtsTime = now;
-        try {
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(text);
-          u.lang = 'zh-TW'; u.pitch = pitch; u.rate = rate; u.volume = 0.85;
-          window.speechSynthesis.speak(u);
-        } catch {}
-      }
-
-      // ==========================================
-      // 3. Game Data & State
+      // 1. Game Data, Recipes & News Events
       // ==========================================
       const MATERIALS = {
-        flour: { name: '麵粉', emoji: '🌾', basePrice: 10 },
-        butter: { name: '奶油', emoji: '🧈', basePrice: 14 },
-        egg: { name: '雞蛋', emoji: '🥚', basePrice: 8 },
-        sugar: { name: '砂糖', emoji: '🧂', basePrice: 6 },
-        yeast: { name: '酵母', emoji: '🫧', basePrice: 7 }
+        flour:  { name: '日本麵粉', emoji: '🌾', basePrice: 12 },
+        butter: { name: '發酵奶油', emoji: '🧈', basePrice: 24 },
+        egg:    { name: '放牧雞蛋', emoji: '🥚', basePrice: 10 },
+        sugar:  { name: '上白糖',   emoji: '🍬', basePrice: 8  },
+        yeast:  { name: '天然酵母', emoji: '🫧', basePrice: 14 }
       };
 
       const BREADS = {
-        croissant: { id: 'croissant', name: '可頌', emoji: '🥐', fairPrice: 56, recipe: { flour: 1, butter: 2, egg: 1, sugar: 0, yeast: 1 } },
-        baguette: { id: 'baguette', name: '法棍', emoji: '🥖', fairPrice: 44, recipe: { flour: 2, butter: 0, egg: 0, sugar: 0, yeast: 1 } },
-        toast: { id: 'toast', name: '吐司', emoji: '🍞', fairPrice: 48, recipe: { flour: 2, butter: 1, egg: 1, sugar: 1, yeast: 1 } },
-        melonpan: { id: 'melonpan', name: '菠蘿麵包', emoji: '🥯', fairPrice: 50, recipe: { flour: 1, butter: 1, egg: 1, sugar: 2, yeast: 1 } }
+        croissant: { id: 'croissant', name: '法式可頌', emoji: '🥐', fairPrice: 58, recipe: { flour: 1, butter: 1, egg: 1, sugar: 0, yeast: 1 } },
+        baguette:  { id: 'baguette',  name: '法國長棍', emoji: '🥖', fairPrice: 52, recipe: { flour: 2, butter: 0, egg: 0, sugar: 0, yeast: 1 } },
+        toast:     { id: 'toast',     name: '生吐司',   emoji: '🍞', fairPrice: 48, recipe: { flour: 1, butter: 1, egg: 1, sugar: 1, yeast: 0 } },
+        melonpan:  { id: 'melonpan',  name: '菠蘿麵包', emoji: '🥯', fairPrice: 45, recipe: { flour: 1, butter: 1, egg: 1, sugar: 1, yeast: 0 } }
       };
 
+      const GUIDE_STEPS = [
+        { title: '1. 量料（前往原料架）', desc: '準星對準「原料倉庫架」並按 E，確認五種原物料庫存。' },
+        { title: '2. 揉麵（揉麵工作台）', desc: '走向中央大理石揉麵台，按 E 選擇想烘焙的手作麵包。' },
+        { title: '3. 發酵（恆溫發酵箱）', desc: '將麵團放入左側發酵箱並觀察進度條膨脹。' },
+        { title: '4. 烘烤（石窯烤箱）', desc: '把麵團送入石窯，注意火光與溫度控制條。' },
+        { title: '5. 出爐（金色區間）', desc: '趁指針停在金色區間按下 E 或出爐鈕！' },
+        { title: '6. 上架（弧形玻璃櫃）', desc: '到展示櫃按 E 將後台烤好的麵包上架並設定價格。' },
+        { title: '7. 開店營業！', desc: '點擊上方「▶ 開店營業」迎接男、女、小孩與長輩顧客！' }
+      ];
+
       const NEWS_EVENTS = [
-        { text: '小麥產地乾旱！麵粉市場價格飆漲 +45%', effects: { flour: 1.45 } },
-        { text: '牧場大豐收！奶油價格大幅下降 -30%', effects: { butter: 0.70 } },
-        { text: '禽流感消息傳出，雞蛋批發價上漲 +35%', effects: { egg: 1.35 } },
-        { text: '食安檢驗通過，砂糖與酵母價格回穩降價 -20%', effects: { sugar: 0.80, yeast: 0.80 } },
-        { text: '網紅推薦手作可頌，今日可頌熱度上升，客人願意多付一點！', hypeBread: 'croissant', hypeMult: 1.25 },
-        { text: '週末家庭出遊潮，菠蘿麵包超搶手！', hypeBread: 'melonpan', hypeMult: 1.22 },
-        { text: '國際航運恢復，麵粉與奶油價格回歸平穩', effects: { flour: 1.0, butter: 1.0, egg: 1.0, sugar: 1.0, yeast: 1.0 } }
+        { text: '🌤 產地小麥大豐收！日本麵粉價格下調 20%，現在是進貨的好時機！', effects: { flour: 0.8, butter: 1.0, egg: 1.0, sugar: 1.0, yeast: 1.0 } },
+        { text: '🧈 歐洲牧場氣候異常，發酵奶油批發價上漲 25%，請注意成本與售價。', effects: { flour: 1.0, butter: 1.25, egg: 1.0, sugar: 1.0, yeast: 1.0 } },
+        { text: '📺 知名美食節目推薦「法式可頌」！顧客今天對可頌的接受度提高！', hypeBread: 'croissant', hypeMult: 1.25 },
+        { text: '🥚 放牧雞蛋產量回穩，雞蛋價格下降 15%，適合大量製作生吐司與菠蘿！', effects: { flour: 1.0, butter: 1.0, egg: 0.85, sugar: 1.0, yeast: 1.0 } },
+        { text: '🥖 社區馬拉松活動開跑，法國長棍成為跑者最愛，需求熱度上升！', hypeBread: 'baguette', hypeMult: 1.22 }
       ];
 
       const STAFF_DEFS = [
-        { id: 'apprentice', name: '小林', role: '烘焙學徒', emoji: '👨‍🍳', hireCost: 120, salary: 18, color: 0x5c9c94, desc: '自動消耗原料烘焙麵包放到後台' },
-        { id: 'stocker', name: '阿凱', role: '補貨專員', emoji: '🧑‍🌾', hireCost: 140, salary: 20, color: 0x678bb8, desc: '自動將後台麵包補上弧形玻璃貨架' },
-        { id: 'cashier', name: '小美', role: '收銀專員', emoji: '👩‍💼', hireCost: 150, salary: 22, color: 0xc97b74, desc: '自動幫排隊顧客結帳' },
-        { id: 'master', name: '陳師傅', role: '首席師傅', emoji: '👴', hireCost: 260, salary: 34, color: 0xc9964f, desc: '高效烘焙並大幅提升品質' }
+        { id: 'lin',  name: '小林', role: '烘焙學徒', emoji: '👨‍🍳', hireCost: 180, salary: 45, desc: '協助店內日常備料與維持士氣' },
+        { id: 'mei',  name: '小美', role: '收銀專員', emoji: '👩‍💼', hireCost: 220, salary: 55, desc: '招呼客人並加快結帳速度' },
+        { id: 'kai',  name: '阿凱', role: '補貨助手', emoji: '🧑‍🔧', hireCost: 200, salary: 50, desc: '定時協助檢視弧形貨架陳列' },
+        { id: 'chen', name: '陳師傅', role: '首席師傅', emoji: '🧙‍♂️', hireCost: 350, salary: 85, desc: '提升門市口碑與整體烘焙品質' }
       ];
 
-      const GUIDE_STEPS = [
-        { title: '1. 量料（前往原料架）', desc: '準星對準「原料倉庫架」並按 E，確認五種原物料庫存。', target: 'warehouse' },
-        { title: '2. 揉麵（大理石島台）', desc: '走到大理石揉麵台前，點擊陶瓷碗與麵團開始製作。', target: 'knead' },
-        { title: '3. 擀平塑形', desc: '選擇要製作的麵包配方，雙手會自動切換工具操作。', target: 'knead' },
-        { title: '4. 發酵（恆溫發酵箱）', desc: '使用圓角玻璃發酵箱讓麵團均勻膨脹。', target: 'proofer' },
-        { title: '5. 入爐烤焙（石窯烤箱）', desc: '在石窯控制條抓準金色區間，戴隔熱手套完美出爐！', target: 'oven' },
-        { title: '6. 上架與定價', desc: '到「弧形玻璃貨架」把烤好的麵包擺上並設定售價。', target: 'shelf' },
-        { title: '7. 開店販售', desc: '點擊左上角「▶ 開店營業」迎接四類顧客光臨！', target: 'counter' }
+      const ARCHETYPES = [
+        { type: 'man',   names: ['大衛', '阿強', '志豪', '凱文'], heightScale: 1.02, speed: 0.9,  pitch: 0.85, rate: 0.95, shirtColors: [0x3d5a80, 0x4a5759, 0x6d597a, 0x52796f], hairStyle: 'short' },
+        { type: 'woman', names: ['小葵', '雅婷', '怡君', '艾瑪'], heightScale: 0.95, speed: 0.95, pitch: 1.22, rate: 1.0,  shirtColors: [0xb56576, 0xd4a373, 0x6b9ac4, 0x9b5de5], hairStyle: 'long' },
+        { type: 'child', names: ['樂樂', '小宇', '糖糖', '皮皮'], heightScale: 0.68, speed: 1.25, pitch: 1.5,  rate: 1.12, shirtColors: [0xe9c46a, 0xf4a261, 0x2a9d8f, 0xe76f51], hairStyle: 'short' },
+        { type: 'elder', names: ['王伯伯', '林奶奶', '陳阿公', '李婆婆'], heightScale: 0.9, speed: 0.68, pitch: 0.78, rate: 0.82, shirtColors: [0x7f5539, 0x6c757d, 0x588157, 0x8d6e63], hairStyle: 'bun', glasses: true }
       ];
 
+      // ==========================================
+      // 2. State, Save, Audio & TTS Helpers
+      // ==========================================
       function createDefaultState() {
         return {
-          gold: 460, day: 1, minute: 8 * 60, isOpen: false,
+          gold: 460,
+          day: 1,
+          minute: 8 * 60,
+          isOpen: false,
           floorStyle: 'walnut',
+          guideStep: 0,
+          materials: { flour: 8, butter: 6, egg: 8, sugar: 8, yeast: 6 },
           marketMult: { flour: 1, butter: 1, egg: 1, sugar: 1, yeast: 1 },
-          hypeBread: null, hypeMult: 1,
-          materials: { flour: 12, butter: 10, egg: 10, sugar: 12, yeast: 12 },
           backstock: { croissant: 1, baguette: 1, toast: 1, melonpan: 1 },
           shelfStock: { croissant: 2, baguette: 1, toast: 1, melonpan: 1 },
-          prices: { croissant: 56, baguette: 44, toast: 48, melonpan: 50 },
-          todayStats: { revenue: 0, cost: 0, salary: 0, sold: 0, hesitateLeave: 0 },
+          prices: { croissant: 58, baguette: 52, toast: 48, melonpan: 45 },
+          hypeBread: null,
+          hypeMult: 1,
           hiredStaff: [],
-          guideStep: 0,
           reviews: [
-            { id: 'r1', name: '陳小姐', avatar: '#c97e73', stars: 5, time: '昨天', text: '弧形石窯烤出的可頌超酥脆，燈光溫暖又舒服！', reply: '' },
-            { id: 'r2', name: '林先生', avatar: '#6c92b8', stars: 4, time: '前天', text: '法棍很有嚼勁，希望價格能一直維持這麼實在。', reply: '' }
+            { id: 'r1', name: '雅婷', avatar: '#b56576', stars: 5, text: '店裡燈光好溫暖，剛出爐的可頌酥脆到不行！', reply: '' },
+            { id: 'r2', name: '王伯伯', avatar: '#7f5539', stars: 4, text: '長棍很有麥香，希望每天都有足夠的現貨。', reply: '' }
           ],
-          unreadReviews: 0
+          unreadReviews: 0,
+          todayStats: { revenue: 0, cost: 0, salary: 0, sold: 0, hesitateLeave: 0 }
         };
       }
 
@@ -894,41 +584,111 @@
       function loadState() {
         try {
           const raw = localStorage.getItem(SAVE_KEY);
-          return raw ? { ...createDefaultState(), ...JSON.parse(raw) } : createDefaultState();
-        } catch { return createDefaultState(); }
+          if (!raw) return createDefaultState();
+          return { ...createDefaultState(), ...JSON.parse(raw) };
+        } catch {
+          return createDefaultState();
+        }
       }
       function saveState() {
         try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch {}
         if (typeof broadcastStateSync === 'function') broadcastStateSync();
       }
 
-      function getMatPrice(k) { return Math.max(2, Math.round(MATERIALS[k].basePrice * (state.marketMult[k] || 1))); }
-      function getBreadCost(id) { return Object.entries(BREADS[id].recipe).reduce((s, [k, q]) => s + getMatPrice(k) * q, 0); }
-      function getEffectiveFairPrice(id) { return Math.round(BREADS[id].fairPrice * (state.hypeBread === id ? state.hypeMult : 1)); }
-      function getAvgStars() { return state.reviews.length ? state.reviews.reduce((s, r) => s + r.stars, 0) / state.reviews.length : 5.0; }
+      function getMatPrice(k) {
+        return Math.max(4, Math.round(MATERIALS[k].basePrice * (state.marketMult[k] || 1)));
+      }
+      function getBreadCost(id) {
+        const b = BREADS[id];
+        return Object.entries(b.recipe).reduce((s, [k, q]) => s + getMatPrice(k) * q, 0);
+      }
+      function getEffectiveFairPrice(id) {
+        const hype = state.hypeBread === id ? (state.hypeMult || 1.2) : 1;
+        return Math.round(BREADS[id].fairPrice * hype);
+      }
+      function getAvgStars() {
+        if (!state.reviews.length) return 4.5;
+        return state.reviews.reduce((s, r) => s + r.stars, 0) / state.reviews.length;
+      }
+      function addReview(name, stars, text) {
+        const colors = ['#b56576', '#3d5a80', '#52796f', '#d4a373', '#7f5539'];
+        state.reviews.unshift({
+          id: 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          name,
+          avatar: colors[Math.floor(Math.random() * colors.length)],
+          stars,
+          text,
+          reply: ''
+        });
+        state.unreadReviews++;
+        saveState();
+      }
 
-      function floatToast(text, color = '#ffd67d') {
+      function floatToast(msg, color = '#ffd67d') {
         const el = document.createElement('div');
-        el.className = 'floating-toast text-sm';
-        el.textContent = text;
+        el.className = 'floating-toast text-xs sm:text-sm';
+        el.textContent = msg;
         el.style.color = color;
-        el.style.left = (window.innerWidth / 2) + 'px';
-        el.style.top = (window.innerHeight * 0.34) + 'px';
+        el.style.left = '50%';
+        el.style.top = '22%';
         document.body.appendChild(el);
         setTimeout(() => el.remove(), 1400);
       }
 
+      let audioCtx = null;
+      function ensureAudio() {
+        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      }
+      function playSound(type) {
+        if (!audioCtx) return;
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        if (type === 'ding') {
+          osc.type = 'sine'; osc.frequency.setValueAtTime(880, now); osc.frequency.exponentialRampToValueAtTime(1320, now + 0.14);
+          gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+          osc.start(now); osc.stop(now + 0.36);
+        } else if (type === 'cash') {
+          osc.type = 'triangle'; osc.frequency.setValueAtTime(660, now); osc.frequency.setValueAtTime(990, now + 0.06);
+          gain.gain.setValueAtTime(0.07, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now); osc.stop(now + 0.26);
+        } else if (type === 'step') {
+          osc.type = 'sine'; osc.frequency.setValueAtTime(120, now);
+          gain.gain.setValueAtTime(0.02, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.start(now); osc.stop(now + 0.07);
+        } else {
+          osc.type = 'sine'; osc.frequency.setValueAtTime(420, now);
+          gain.gain.setValueAtTime(0.04, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.start(now); osc.stop(now + 0.13);
+        }
+      }
+
+      let ttsEnabled = true;
+      function speakZh(text, pitch = 1.0, rate = 1.0) {
+        if (!ttsEnabled || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          u.lang = 'zh-TW'; u.pitch = pitch; u.rate = rate; u.volume = 0.8;
+          window.speechSynthesis.speak(u);
+        } catch {}
+      }
+
       // ==========================================
-      // 4. Three.js Scene, Low-Exposure Warm Lighting & Textures
+      // 3. Three.js Renderer, Scene & Lighting
       // ==========================================
+      const container = $('canvas-container');
       const overlayLabels = $('overlay-labels');
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x1f150f);
-      scene.fog = new THREE.FogExp2(0x1f150f, 0.032);
+      scene.background = new THREE.Color(0x1f1610);
+      scene.fog = new THREE.FogExp2(0x1f1610, 0.032);
 
-      const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.08, 60);
-      camera.position.set(0, 1.65, 3.8);
-      scene.add(camera);
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 60);
+      camera.position.set(0.2, 1.65, 3.6);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -937,47 +697,78 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 0.72;
-      $('canvas-container').appendChild(renderer.domElement);
+      container.appendChild(renderer.domElement);
 
-      const hemiLight = new THREE.HemisphereLight(0xffe8c8, 0x3b2618, 0.45);
+      const hemiLight = new THREE.HemisphereLight(0xffdfb0, 0x3b2618, 0.42);
       scene.add(hemiLight);
 
-      const sunLight = new THREE.DirectionalLight(0xffcb8c, 0.9);
-      sunLight.position.set(-8, 7, 5);
+      const sunLight = new THREE.DirectionalLight(0xffbe7a, 0.65);
+      sunLight.position.set(-7, 6.5, 5);
       sunLight.castShadow = true;
       sunLight.shadow.mapSize.set(1024, 1024);
       scene.add(sunLight);
 
-      const ovenLight = new THREE.PointLight(0xff7b29, 1.25, 7.5, 2);
-      ovenLight.position.set(-1.6, 1.25, -3.5);
+      const ovenLight = new THREE.PointLight(0xff7722, 1.25, 7.5);
+      ovenLight.position.set(-1.6, 1.25, -2.5);
       scene.add(ovenLight);
 
+      const pendantLights = [];
+      [[-3.2, -1.2], [0.4, -1.2], [3.4, -1.2], [1.4, 2.0]].forEach(([px, pz]) => {
+        const pl = new THREE.PointLight(0xffcc88, 0.8, 8);
+        pl.position.set(px, 3.1, pz);
+        scene.add(pl);
+        pendantLights.push(pl);
+      });
+
+      const lightSlider = $('light-slider');
+      const lightPreset = $('light-preset');
+      if (lightSlider) {
+        lightSlider.addEventListener('input', () => {
+          renderer.toneMappingExposure = parseFloat(lightSlider.value);
+        });
+      }
+      if (lightPreset) {
+        lightPreset.addEventListener('change', () => {
+          const v = lightPreset.value;
+          if (v === 'dusk') {
+            renderer.toneMappingExposure = 0.72; if (lightSlider) lightSlider.value = '0.72';
+            sunLight.color.setHex(0xffbe7a); sunLight.intensity = 0.65;
+            scene.background.setHex(0x1f1610); scene.fog.color.setHex(0x1f1610);
+          } else if (v === 'night') {
+            renderer.toneMappingExposure = 0.52; if (lightSlider) lightSlider.value = '0.52';
+            sunLight.color.setHex(0x5b6ea3); sunLight.intensity = 0.25;
+            scene.background.setHex(0x120d0a); scene.fog.color.setHex(0x120d0a);
+          } else {
+            renderer.toneMappingExposure = 0.92; if (lightSlider) lightSlider.value = '0.92';
+            sunLight.color.setHex(0xfff1d6); sunLight.intensity = 0.9;
+            scene.background.setHex(0x3a2a20); scene.fog.color.setHex(0x3a2a20);
+          }
+        });
+      }
+
+      // ==========================================
+      // 4. Procedural Textures & Sculpted Helpers
+      // ==========================================
       function makeFloorTexture(style) {
-        const c = document.createElement('canvas');
-        c.width = 512; c.height = 512;
+        const c = document.createElement('canvas'); c.width = 512; c.height = 512;
         const ctx = c.getContext('2d');
         if (style === 'checker') {
-          for (let r = 0; r < 8; r++) {
-            for (let col = 0; col < 8; col++) {
-              ctx.fillStyle = (r + col) % 2 === 0 ? '#e8dcc6' : '#6e5239';
-              ctx.fillRect(col * 64, r * 64, 64, 64);
-            }
+          for (let r = 0; r < 8; r++) for (let col = 0; col < 8; col++) {
+            ctx.fillStyle = (r + col) % 2 === 0 ? '#5c4636' : '#3a2a1f';
+            ctx.fillRect(col * 64, r * 64, 64, 64);
           }
         } else if (style === 'mint') {
-          for (let r = 0; r < 8; r++) {
-            for (let col = 0; col < 8; col++) {
-              ctx.fillStyle = (r + col) % 2 === 0 ? '#cfe3da' : '#8fb8a7';
-              ctx.fillRect(col * 64, r * 64, 64, 64);
-            }
+          for (let r = 0; r < 8; r++) for (let col = 0; col < 8; col++) {
+            ctx.fillStyle = (r + col) % 2 === 0 ? '#4e6b5e' : '#384e45';
+            ctx.fillRect(col * 64, r * 64, 64, 64);
           }
         } else {
-          ctx.fillStyle = '#4a3121';
-          ctx.fillRect(0, 0, 512, 512);
-          for (let y = 0; y < 512; y += 64) {
-            ctx.fillStyle = y % 128 === 0 ? '#573a27' : '#422b1c';
-            ctx.fillRect(0, y, 512, 62);
-            ctx.fillStyle = 'rgba(20,10,5,0.35)';
-            ctx.fillRect(0, y + 62, 512, 2);
+          ctx.fillStyle = '#472f20'; ctx.fillRect(0, 0, 512, 512);
+          for (let y = 0; y < 512; y += 48) {
+            ctx.fillStyle = y % 96 === 0 ? '#523624' : '#3f291c';
+            ctx.fillRect(0, y, 512, 46);
+            ctx.fillStyle = 'rgba(18,10,5,0.45)';
+            ctx.fillRect(0, y + 46, 512, 2);
           }
         }
         const tex = new THREE.CanvasTexture(c);
@@ -986,74 +777,69 @@
         return tex;
       }
 
-      const floorMat = new THREE.MeshStandardMaterial({ map: makeFloorTexture(state.floorStyle), roughness: 0.72, metalness: 0.05 });
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 0.2, ROOM_D), floorMat);
-      floor.position.y = -0.1;
-      floor.receiveShadow = true;
+      const floorMat = new THREE.MeshStandardMaterial({ map: makeFloorTexture(state.floorStyle), roughness: 0.78 });
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), floorMat);
+      floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true;
       scene.add(floor);
 
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xc9b49a, roughness: 0.92 });
-      const backWall = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 4.4, 0.25), wallMat);
-      backWall.position.set(0, 2.2, -ROOM_D / 2);
-      backWall.receiveShadow = true;
-      scene.add(backWall);
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x5c4839, roughness: 0.92 });
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 4.4, 0.2), wallMat);
+      backWall.position.set(0, 2.2, -ROOM_D / 2); backWall.receiveShadow = true; scene.add(backWall);
 
-      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.4, ROOM_D), wallMat);
-      leftWall.position.set(-ROOM_W / 2, 2.2, 0);
-      leftWall.receiveShadow = true;
-      scene.add(leftWall);
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.4, ROOM_D), wallMat);
+      leftWall.position.set(-ROOM_W / 2, 2.2, 0); scene.add(leftWall);
 
-      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.4, ROOM_D), wallMat);
-      rightWall.position.set(ROOM_W / 2, 2.2, 0);
-      rightWall.receiveShadow = true;
-      scene.add(rightWall);
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.2, 4.4, ROOM_D), wallMat);
+      rightWall.position.set(ROOM_W / 2, 2.2, 0); scene.add(rightWall);
 
-      const ceiling = new THREE.Mesh(new THREE.BoxGeometry(ROOM_W, 0.2, ROOM_D), new THREE.MeshStandardMaterial({ color: 0x3a281d, roughness: 0.95 }));
-      ceiling.position.set(0, 4.4, 0);
-      scene.add(ceiling);
+      const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_W, ROOM_D), new THREE.MeshStandardMaterial({ color: 0x2c2017, roughness: 0.95 }));
+      ceiling.rotation.x = Math.PI / 2; ceiling.position.y = 4.35; scene.add(ceiling);
 
-      // 4 Amber Enamel Pendant Lamps
-      [[-3.2, 3.05, -1.8], [0.2, 3.05, -1.8], [3.6, 3.05, -0.6], [0, 3.05, 1.8]].forEach(([x, y, z]) => {
-        scene.add(makePendantLamp(x, y, z));
+      // Pendant lamps
+      [[-3.2, -1.2], [0.4, -1.2], [3.4, -1.2], [1.4, 2.0]].forEach(([px, pz]) => {
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.0, 6), new THREE.MeshStandardMaterial({ color: 0x1a1410 }));
+        cord.position.set(px, 3.85, pz); scene.add(cord);
+        const shade = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.24, 18, 1, true), new THREE.MeshStandardMaterial({ color: 0x2e241d, side: THREE.DoubleSide }));
+        shade.position.set(px, 3.3, pz); scene.add(shade);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd58a }));
+        bulb.position.set(px, 3.22, pz); scene.add(bulb);
       });
 
-      // Lighting slider & preset handlers
-      const LIGHT_PRESETS = {
-        dusk: { exp: 0.72, bg: 0x1f150f, hemi: 0.45, sun: 0.9 },
-        night: { exp: 0.52, bg: 0x120d0a, hemi: 0.22, sun: 0.2 },
-        morning: { exp: 0.92, bg: 0x453528, hemi: 0.75, sun: 1.3 }
-      };
-      if ($('light-slider')) {
-        $('light-slider').addEventListener('input', (e) => {
-          renderer.toneMappingExposure = parseFloat(e.target.value);
+      function makeSculptedBread(id) {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({
+          color: id === 'croissant' ? 0xcf8e3e : id === 'baguette' ? 0xc28338 : id === 'toast' ? 0xdca860 : 0xd49446,
+          roughness: 0.68
         });
-      }
-      if ($('light-preset')) {
-        $('light-preset').addEventListener('change', (e) => {
-          const p = LIGHT_PRESETS[e.target.value] || LIGHT_PRESETS.dusk;
-          renderer.toneMappingExposure = p.exp;
-          if ($('light-slider')) $('light-slider').value = p.exp;
-          scene.background.setHex(p.bg);
-          scene.fog.color.setHex(p.bg);
-          hemiLight.intensity = p.hemi;
-          sunLight.intensity = p.sun;
-        });
+        if (id === 'croissant') {
+          const m = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.048, 8, 16, Math.PI * 1.25), mat);
+          m.rotation.x = Math.PI / 2; m.castShadow = true; g.add(m);
+        } else if (id === 'baguette') {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 10), mat);
+          m.rotation.z = Math.PI / 2; m.castShadow = true; g.add(m);
+        } else if (id === 'toast') {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.16), mat);
+          m.castShadow = true; g.add(m);
+        } else {
+          const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), mat);
+          m.scale.set(1.1, 0.72, 1.1); m.castShadow = true; g.add(m);
+        }
+        return g;
       }
 
       // ==========================================
-      // 5. Sculpted Bakery Stations & Interact Targets
+      // 5. Stations & Interactive Raycast Targets
       // ==========================================
       const STATIONS = {
-        warehouse: { id: 'warehouse', name: '原料倉庫架', icon: '📦', pos: new THREE.Vector3(-5.6, 0, -2.2) },
-        knead: { id: 'knead', name: '大理石揉麵島台', icon: '🥣', pos: new THREE.Vector3(-4.2, 0, 0.2) },
-        proofer: { id: 'proofer', name: '恆溫發酵箱', icon: '♨️', pos: new THREE.Vector3(-3.3, 0, -4.1) },
-        oven: { id: 'oven', name: '石窯烤箱', icon: '🔥', pos: new THREE.Vector3(-1.4, 0, -4.1) },
-        shelf: { id: 'shelf', name: '弧形玻璃貨架', icon: '🏷', pos: new THREE.Vector3(1.5, 0, -1.6) },
-        counter: { id: 'counter', name: '收銀結帳台', icon: '🧾', pos: new THREE.Vector3(4.2, 0, 0.6) }
+        warehouse: { id: 'warehouse', name: '原料倉庫架', icon: '📦', pos: new THREE.Vector3(-5.5, 0, -2.6) },
+        knead:     { id: 'knead',     name: '大理石揉麵台', icon: '🥖', pos: new THREE.Vector3(-3.6, 0, -1.6) },
+        proofer:   { id: 'proofer',   name: '恆溫發酵箱', icon: '♨️', pos: new THREE.Vector3(-3.5, 0, -3.9) },
+        oven:      { id: 'oven',      name: '拱形石窯烤箱', icon: '🔥', pos: new THREE.Vector3(-1.4, 0, -3.7) },
+        shelf:     { id: 'shelf',     name: '弧形玻璃貨架', icon: '🏷', pos: new THREE.Vector3(1.2, 0, -1.6) },
+        counter:   { id: 'counter',   name: '收銀服務櫃台', icon: '🧾', pos: new THREE.Vector3(4.1, 0, -1.3) }
       };
       const interactTargets = [];
-
-      function tagInteractable(obj, stationId) {
+      function registerStation(obj, stationId) {
         obj.traverse((child) => {
           if (child.isMesh) {
             child.userData.stationId = stationId;
@@ -1062,283 +848,170 @@
         });
       }
 
-      // Warehouse Rack
-      const warehouseGroup = new THREE.Group();
-      warehouseGroup.position.copy(STATIONS.warehouse.pos);
-      const rackMat = new THREE.MeshStandardMaterial({ color: 0x6e4a2e, roughness: 0.85 });
-      const rackBase = new THREE.Mesh(makeRoundedBox(1.1, 1.8, 2.2, 0.05), rackMat);
-      rackBase.position.y = 0.9; rackBase.castShadow = true; rackBase.receiveShadow = true;
-      warehouseGroup.add(rackBase);
-      [0xf7efe0, 0xf2d16b, 0xede6d6, 0xd8c3a5].forEach((col, i) => {
-        const jar = makeCorkJar(col, 0.72, 1.1);
-        jar.position.set(0.35, 1.8, -0.7 + i * 0.46);
-        warehouseGroup.add(jar);
-      });
-      scene.add(warehouseGroup);
-      tagInteractable(warehouseGroup, 'warehouse');
+      // Warehouse rack
+      const whGroup = new THREE.Group(); whGroup.position.copy(STATIONS.warehouse.pos);
+      const whFrame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.9, 0.7), new THREE.MeshStandardMaterial({ color: 0x614430, roughness: 0.8 }));
+      whFrame.position.y = 0.95; whFrame.castShadow = true; whGroup.add(whFrame);
+      scene.add(whGroup); registerStation(whGroup, 'warehouse');
 
-      // Marble Kneading Island
-      const kneadGroup = new THREE.Group();
-      kneadGroup.position.copy(STATIONS.knead.pos);
-      const legGeo = makeTurnedLegGeo(0.84, 0.06);
-      const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.75 });
-      [[-0.85, -0.45], [0.85, -0.45], [-0.85, 0.45], [0.85, 0.45]].forEach(([x, z]) => {
-        const leg = new THREE.Mesh(legGeo, woodMat);
-        leg.position.set(x, 0, z); leg.castShadow = true;
-        kneadGroup.add(leg);
-      });
-      const marbleTop = new THREE.Mesh(
-        makeRoundedBox(2.05, 0.14, 1.18, 0.04),
-        new THREE.MeshStandardMaterial({ color: 0xeae5dc, roughness: 0.25, metalness: 0.05 })
-      );
-      marbleTop.position.y = 0.9; marbleTop.castShadow = true; marbleTop.receiveShadow = true;
-      kneadGroup.add(marbleTop);
-      const bowl = makeCeramicBowl(0.28, 0.19, 0xf2e7d5);
-      bowl.position.set(-0.35, 0.97, 0.05);
-      kneadGroup.add(bowl);
-      const dough = new THREE.Mesh(
-        new THREE.SphereGeometry(0.18, 16, 12),
-        new THREE.MeshStandardMaterial({ color: 0xf4e1be, roughness: 0.85 })
-      );
-      dough.position.set(0.32, 1.05, 0); dough.scale.set(1.3, 0.65, 1.1);
-      kneadGroup.add(dough);
-      scene.add(kneadGroup);
-      tagInteractable(kneadGroup, 'knead');
+      // Kneading island
+      const knGroup = new THREE.Group(); knGroup.position.copy(STATIONS.knead.pos);
+      const knBase = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.9, 1.1), new THREE.MeshStandardMaterial({ color: 0x705139, roughness: 0.75 }));
+      knBase.position.y = 0.45; knBase.castShadow = true; knGroup.add(knBase);
+      const knTop = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.08, 1.25), new THREE.MeshStandardMaterial({ color: 0xdfd7cc, roughness: 0.28 }));
+      knTop.position.y = 0.94; knTop.receiveShadow = true; knGroup.add(knTop);
+      scene.add(knGroup); registerStation(knGroup, 'knead');
 
-      // Proofing Cabinet
-      const prooferGroup = new THREE.Group();
-      prooferGroup.position.copy(STATIONS.proofer.pos);
-      const prooferBody = new THREE.Mesh(
-        makeRoundedBox(1.25, 1.95, 1.05, 0.06),
-        new THREE.MeshStandardMaterial({ color: 0xc2c8cc, roughness: 0.35, metalness: 0.55 })
-      );
-      prooferBody.position.y = 0.975; prooferBody.castShadow = true;
-      prooferGroup.add(prooferBody);
-      const prooferGlassShape = new THREE.Shape();
-      prooferGlassShape.moveTo(-0.42, -0.58);
-      prooferGlassShape.lineTo(0.42, -0.58);
-      prooferGlassShape.lineTo(0.42, 0.36);
-      prooferGlassShape.absarc(0, 0.36, 0.42, 0, Math.PI, false);
-      prooferGlassShape.closePath();
-      const prooferGlass = new THREE.Mesh(
-        new THREE.ExtrudeGeometry(prooferGlassShape, { depth: 0.04, bevelEnabled: false }),
-        new THREE.MeshStandardMaterial({ color: 0xffeec9, transparent: true, opacity: 0.5, emissive: 0xffb84d, emissiveIntensity: 0.18 })
-      );
-      prooferGlass.position.set(0, 1.02, 0.52);
-      prooferGroup.add(prooferGlass);
-      scene.add(prooferGroup);
-      tagInteractable(prooferGroup, 'proofer');
+      // Proofer
+      const prGroup = new THREE.Group(); prGroup.position.copy(STATIONS.proofer.pos);
+      const prBody = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.85, 0.9), new THREE.MeshStandardMaterial({ color: 0x8e9399, metalness: 0.45, roughness: 0.4 }));
+      prBody.position.y = 0.925; prBody.castShadow = true; prGroup.add(prBody);
+      scene.add(prGroup); registerStation(prGroup, 'proofer');
 
-      // Arched Stone Brick Oven
-      const ovenGroup = new THREE.Group();
-      ovenGroup.position.copy(STATIONS.oven.pos);
-      const brickMat = new THREE.MeshStandardMaterial({ color: 0x7d5844, roughness: 0.88 });
-      const ovenBase = new THREE.Mesh(makeRoundedBox(2.0, 0.95, 1.45, 0.06), brickMat);
-      ovenBase.position.y = 0.475; ovenBase.castShadow = true;
-      ovenGroup.add(ovenBase);
-      const ovenDome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.95, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.62),
-        brickMat
-      );
-      ovenDome.position.set(0, 0.92, -0.05); ovenDome.scale.set(1.05, 0.95, 0.78); ovenDome.castShadow = true;
-      ovenGroup.add(ovenDome);
-      const ovenMouth = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.42, 0.42, 0.18, 18, 1, false, 0, Math.PI),
-        new THREE.MeshStandardMaterial({ color: 0x261209, emissive: 0xff6a1a, emissiveIntensity: 0.9 })
-      );
-      ovenMouth.rotation.z = Math.PI / 2;
-      ovenMouth.rotation.y = Math.PI / 2;
-      ovenMouth.position.set(0, 0.98, 0.65);
-      ovenGroup.add(ovenMouth);
-      const chimney = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18, 0.22, 1.9, 16),
-        new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.55, metalness: 0.55 })
-      );
-      chimney.position.set(0.35, 2.55, -0.2); chimney.castShadow = true;
-      ovenGroup.add(chimney);
-      scene.add(ovenGroup);
-      tagInteractable(ovenGroup, 'oven');
+      // Stone Oven
+      const ovGroup = new THREE.Group(); ovGroup.position.copy(STATIONS.oven.pos);
+      const ovBase = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.0, 1.35), new THREE.MeshStandardMaterial({ color: 0x5c4738, roughness: 0.88 }));
+      ovBase.position.y = 0.5; ovBase.castShadow = true; ovGroup.add(ovBase);
+      const ovDome = new THREE.Mesh(new THREE.SphereGeometry(0.88, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x7c5a44, roughness: 0.85 }));
+      ovDome.position.y = 1.0; ovDome.castShadow = true; ovGroup.add(ovDome);
+      const ovMouth = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.52, 0.14), new THREE.MeshStandardMaterial({ color: 0x2b170c, emissive: 0xff6e1a, emissiveIntensity: 0.85 }));
+      ovMouth.position.set(0, 1.24, 0.72); ovGroup.add(ovMouth);
+      scene.add(ovGroup); registerStation(ovGroup, 'oven');
 
-      // Curved Glass Display Shelf
-      const shelfGroup = new THREE.Group();
-      shelfGroup.position.copy(STATIONS.shelf.pos);
-      const shelfBase = new THREE.Mesh(makeRoundedBox(3.1, 0.92, 1.15, 0.06), woodMat);
-      shelfBase.position.y = 0.46; shelfBase.castShadow = true; shelfBase.receiveShadow = true;
-      shelfGroup.add(shelfBase);
-      const canopy = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.56, 0.56, 3.04, 20, 1, false, 0, Math.PI),
-        new THREE.MeshStandardMaterial({ color: 0xfffdf5, transparent: true, opacity: 0.22, roughness: 0.1, side: THREE.DoubleSide })
-      );
-      canopy.rotation.z = Math.PI / 2;
-      canopy.position.set(0, 0.92, 0);
-      shelfGroup.add(canopy);
-
-      const shelfBreadsGroup = new THREE.Group();
-      shelfBreadsGroup.position.set(0, 0.93, 0);
-      shelfGroup.add(shelfBreadsGroup);
-
-      ['croissant', 'baguette', 'toast', 'melonpan'].forEach((t, i) => {
-        const b = makeWovenBasket(0.66, 0.48, 0.09);
-        b.position.set(-1.12 + i * 0.74, 0.92, 0);
-        shelfGroup.add(b);
-      });
-      scene.add(shelfGroup);
-      tagInteractable(shelfGroup, 'shelf');
+      // Display Shelf
+      const shGroup = new THREE.Group(); shGroup.position.copy(STATIONS.shelf.pos);
+      const shBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.88, 0.98), new THREE.MeshStandardMaterial({ color: 0x704d33, roughness: 0.72 }));
+      shBase.position.y = 0.44; shBase.castShadow = true; shGroup.add(shBase);
+      const shGlass = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.62, 0.86), new THREE.MeshStandardMaterial({ color: 0xfff5e0, transparent: true, opacity: 0.22, roughness: 0.1 }));
+      shGlass.position.y = 1.19; shGroup.add(shGlass);
+      const shelfBreadsGroup = new THREE.Group(); shelfBreadsGroup.position.y = 0.96; shGroup.add(shelfBreadsGroup);
+      scene.add(shGroup); registerStation(shGroup, 'shelf');
 
       function sync3DShelves() {
         while (shelfBreadsGroup.children.length) shelfBreadsGroup.remove(shelfBreadsGroup.children[0]);
-        ['croissant', 'baguette', 'toast', 'melonpan'].forEach((type, i) => {
-          const count = Math.min(4, state.shelfStock[type] || 0);
-          for (let j = 0; j < count; j++) {
-            const bm = makeSculptedBread(type, 0.85);
-            bm.position.set(-1.12 + i * 0.74 + (j % 2 - 0.5) * 0.18, 0.08 + Math.floor(j / 2) * 0.11, (j % 2 - 0.5) * 0.1);
+        const ids = ['croissant', 'baguette', 'toast', 'melonpan'];
+        let slot = 0;
+        ids.forEach((id) => {
+          const count = Math.min(3, state.shelfStock[id] || 0);
+          for (let i = 0; i < count; i++) {
+            const bm = makeSculptedBread(id);
+            const col = slot % 6;
+            const row = Math.floor(slot / 6);
+            bm.position.set(-0.95 + col * 0.38, 0.04, row === 0 ? -0.18 : 0.18);
             shelfBreadsGroup.add(bm);
+            slot++;
           }
         });
       }
 
       // Service Counter
-      const counterGroup = new THREE.Group();
-      counterGroup.position.copy(STATIONS.counter.pos);
-      const counterBody = new THREE.Mesh(makeRoundedBox(2.2, 1.04, 1.05, 0.06), woodMat);
-      counterBody.position.y = 0.52; counterBody.castShadow = true;
-      counterGroup.add(counterBody);
-      const reg = new THREE.Mesh(makeRoundedBox(0.55, 0.42, 0.45, 0.04), new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.4, metalness: 0.5 }));
-      reg.position.set(0.25, 1.24, 0); reg.castShadow = true;
-      counterGroup.add(reg);
-      scene.add(counterGroup);
-      tagInteractable(counterGroup, 'counter');
+      const ctGroup = new THREE.Group(); ctGroup.position.copy(STATIONS.counter.pos);
+      const ctBase = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.0, 0.95), new THREE.MeshStandardMaterial({ color: 0x63432b, roughness: 0.72 }));
+      ctBase.position.y = 0.5; ctBase.castShadow = true; ctGroup.add(ctBase);
+      const reg = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.38, 0.38), new THREE.MeshStandardMaterial({ color: 0x2e2a27, metalness: 0.4, roughness: 0.35 }));
+      reg.position.set(0.25, 1.19, 0); ctGroup.add(reg);
+      scene.add(ctGroup); registerStation(ctGroup, 'counter');
 
       // ==========================================
-      // 6. First-Person Viewmodel Hands
+      // 6. First-Person Hands Viewmodel
       // ==========================================
-      const skinMatFP = new THREE.MeshStandardMaterial({ color: 0xe8be9e, roughness: 0.65 });
-      const fpLeft = new THREE.Mesh(makeRoundedBox(0.14, 0.12, 0.28, 0.04), skinMatFP);
-      fpLeft.position.set(-0.34, -0.34, -0.58);
-      camera.add(fpLeft);
-      const fpRight = new THREE.Mesh(makeRoundedBox(0.14, 0.12, 0.28, 0.04), skinMatFP);
-      fpRight.position.set(0.34, -0.34, -0.58);
-      camera.add(fpRight);
       let handAnimTimer = 0;
+      const handMat = new THREE.MeshStandardMaterial({ color: 0xe6b89a, roughness: 0.65 });
+      const fpLeft = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.24), handMat);
+      fpLeft.position.set(-0.34, -0.34, -0.58); camera.add(fpLeft);
+      const fpRight = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.09, 0.24), handMat);
+      fpRight.position.set(0.34, -0.34, -0.58); camera.add(fpRight);
+      scene.add(camera);
 
       // ==========================================
-      // 7. Realistic Human Builder & Animation
+      // 7. Realistic Human Builder & Animator
       // ==========================================
-      function buildRealisticHuman(cfg) {
+      function buildRealisticHuman(cfg = {}) {
         const g = new THREE.Group();
         const scale = cfg.heightScale || 1.0;
-        const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skinColor || 0xe8be9e, roughness: 0.62 });
-        const shirtMat = new THREE.MeshStandardMaterial({ color: cfg.shirtColor || 0x5c809e, roughness: 0.78 });
-        const pantMat = new THREE.MeshStandardMaterial({ color: 0x363940, roughness: 0.85 });
-        const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hairColor || 0x2a1d15, roughness: 0.85 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skinColor || 0xe5b899, roughness: 0.62 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hairColor || 0x2b1e16, roughness: 0.85 });
+        const shirtMat = new THREE.MeshStandardMaterial({ color: cfg.shirtColor || 0x4c9174, roughness: 0.78 });
+        const pantMat = new THREE.MeshStandardMaterial({ color: 0x2e3138, roughness: 0.85 });
 
-        const leftLeg = new THREE.Mesh(makeRoundedBox(0.14, 0.74, 0.15, 0.04), pantMat);
-        leftLeg.position.set(-0.1, 0.37, 0); leftLeg.castShadow = true;
-        const rightLeg = leftLeg.clone();
-        rightLeg.position.set(0.1, 0.37, 0);
-        g.add(leftLeg, rightLeg);
-
-        const torso = new THREE.Mesh(makeRoundedBox(0.4, 0.62, 0.24, 0.06), shirtMat);
-        torso.position.y = 1.04; torso.castShadow = true;
-        g.add(torso);
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.145, 0.56, 12), shirtMat);
+        torso.position.y = 1.12; torso.castShadow = true; g.add(torso);
 
         if (cfg.isStaff) {
-          const apron = new THREE.Mesh(makeRoundedBox(0.36, 0.56, 0.04, 0.01), new THREE.MeshStandardMaterial({ color: 0xf4ebd9, roughness: 0.9 }));
-          apron.position.set(0, 0.9, 0.13);
-          g.add(apron);
+          const apron = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.06), new THREE.MeshStandardMaterial({ color: 0xf4ead8, roughness: 0.85 }));
+          apron.position.set(0, 1.02, 0.15); g.add(apron);
         }
 
-        const head = new THREE.Group();
-        head.position.set(0, 1.54, 0);
-        const skull = new THREE.Mesh(new THREE.SphereGeometry(0.165, 18, 16), skinMat);
-        skull.scale.set(0.92, 1.06, 0.96); skull.castShadow = true;
-        head.add(skull);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 14), skinMat);
+        head.position.y = 1.56; head.castShadow = true; g.add(head);
 
-        const hair = new THREE.Mesh(
-          new THREE.SphereGeometry(0.172, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
-          hairMat
-        );
-        hair.position.y = 0.02;
-        head.add(hair);
-
-        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1d1714 });
-        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 8), eyeMat);
-        eyeL.position.set(-0.055, 0.02, 0.145);
-        const eyeR = eyeL.clone(); eyeR.position.x = 0.055;
-        head.add(eyeL, eyeR);
+        const hair = new THREE.Mesh(new THREE.SphereGeometry(0.152, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+        hair.position.set(0, 1.59, -0.01); g.add(hair);
 
         if (cfg.isStaff) {
-          const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.13, 0.22, 16), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }));
-          hat.position.y = 0.24; hat.castShadow = true;
-          head.add(hat);
+          const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.13, 0.18, 12), new THREE.MeshStandardMaterial({ color: 0xfffaf0 }));
+          hat.position.y = 1.78; g.add(hat);
         }
-        g.add(head);
 
-        const armL = new THREE.Mesh(makeRoundedBox(0.1, 0.54, 0.1, 0.03), shirtMat);
-        armL.position.set(-0.27, 1.04, 0); armL.castShadow = true;
-        const armR = armL.clone(); armR.position.set(0.27, 1.04, 0);
-        g.add(armL, armR);
+        const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.72, 10), pantMat);
+        leftLeg.position.set(-0.085, 0.42, 0); g.add(leftLeg);
+        const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.72, 10), pantMat);
+        rightLeg.position.set(0.085, 0.42, 0); g.add(rightLeg);
 
-        g.userData = { leftLeg, rightLeg, armL, armR, head };
+        const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.52, 10), shirtMat);
+        leftArm.position.set(-0.22, 1.12, 0); g.add(leftArm);
+        const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.04, 0.52, 10), shirtMat);
+        rightArm.position.set(0.22, 1.12, 0); g.add(rightArm);
+
         g.scale.setScalar(scale);
+        g.userData = { leftLeg, rightLeg, leftArm, rightArm, head };
         return g;
       }
 
       function animateHuman(mesh, dt, t, opts = {}) {
-        const d = mesh.userData;
-        if (!d) return;
-        const swing = Math.sin(t * 7.5) * 0.28;
-        d.leftLeg.rotation.x = swing;
-        d.rightLeg.rotation.x = -swing;
-        d.armL.rotation.x = -swing * 0.7;
-        d.armR.rotation.x = opts.complain ? -0.9 + Math.sin(t * 10) * 0.3 : swing * 0.7;
-        if (opts.lookTarget) d.head.rotation.y = Math.sin(t * 1.4) * 0.12;
+        const u = mesh.userData; if (!u) return;
+        const swing = Math.sin(t * 4.5 + mesh.id) * 0.18;
+        u.leftLeg.rotation.x = swing;
+        u.rightLeg.rotation.x = -swing;
+        u.leftArm.rotation.x = -swing * 0.7;
+        u.rightArm.rotation.x = swing * 0.7;
+        if (opts.complain) {
+          u.head.rotation.y = Math.sin(t * 8) * 0.25;
+        } else {
+          u.head.rotation.y = 0;
+        }
       }
 
       // ==========================================
       // 8. Customers & Hirable 3D AI Staff
       // ==========================================
-      const ARCHETYPES = [
-        { type: 'man', label: '先生', speed: 1.0, height: 1.02, pitch: 0.9, rate: 1.0, shirt: 0x4d6b8a, hair: 0x221811 },
-        { type: 'woman', label: '小姐', speed: 1.05, height: 0.95, pitch: 1.25, rate: 1.05, shirt: 0xc27078, hair: 0x3b2317 },
-        { type: 'child', label: '小朋友', speed: 1.25, height: 0.72, pitch: 1.55, rate: 1.15, shirt: 0xe3a84f, hair: 0x261a12 },
-        { type: 'elder', label: '阿公/阿嬤', speed: 0.75, height: 0.92, pitch: 0.8, rate: 0.88, shirt: 0x6f7a68, hair: 0x999590 }
-      ];
-      const CUST_SURNAMES = ['陳', '林', '黃', '張', '李', '王', '吳', '劉'];
       const customers = [];
       const staff3D = [];
-
-      function addReview(name, stars, text) {
-        state.reviews.unshift({
-          id: 'r_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          name, avatar: stars >= 4 ? '#5c9c82' : '#c96f67', stars, time: '剛剛', text, reply: ''
-        });
-        state.unreadReviews++;
-        updateHUD();
-      }
 
       function spawnCustomer() {
         if (!state.isOpen || customers.length >= 4) return;
         const arch = ARCHETYPES[Math.floor(Math.random() * ARCHETYPES.length)];
-        const wantKeys = Object.keys(BREADS);
-        const want = BREADS[wantKeys[Math.floor(Math.random() * wantKeys.length)]];
+        const name = arch.names[Math.floor(Math.random() * arch.names.length)];
+        const breadKeys = Object.keys(BREADS);
+        const want = BREADS[breadKeys[Math.floor(Math.random() * breadKeys.length)]];
         const mesh = buildRealisticHuman({
           archetype: arch.type,
-          skinColor: 0xe8be9e,
-          hairColor: arch.hair,
-          shirtColor: arch.shirt,
-          heightScale: arch.height
+          heightScale: arch.heightScale,
+          shirtColor: arch.shirtColors[Math.floor(Math.random() * arch.shirtColors.length)],
+          hairStyle: arch.hairStyle,
+          glasses: arch.glasses
         });
         mesh.position.set(ROOM_W / 2 - 0.8, 0, 2.2);
         scene.add(mesh);
+
         const bubble = document.createElement('div');
         bubble.className = 'cust-bubble';
         overlayLabels.appendChild(bubble);
+
         const c = {
           id: 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
-          name: CUST_SURNAMES[Math.floor(Math.random() * CUST_SURNAMES.length)] + arch.label,
-          arch, want, mesh, bubble,
-          state: 'walk_shelf', mood: 'normal', speech: '', hesitateTimer: 0
+          name, arch, want, mesh, bubble,
+          state: 'walk_shelf', mood: 'neutral', speech: '', hesitateTimer: 0
         };
         bubble.addEventListener('click', () => serveCustomer(c.id));
         customers.push(c);
@@ -1356,22 +1029,21 @@
         const idx = customers.findIndex((c) => c.id === cid);
         if (idx === -1) return;
         const c = customers[idx];
-        const bid = c.want.id;
-        if ((state.shelfStock[bid] || 0) <= 0) {
+        if ((state.shelfStock[c.want.id] || 0) <= 0) {
+          c.speech = `沒有${c.want.name}了嗎？`;
           c.mood = 'bad';
-          c.speech = `怎麼沒有${c.want.name}了！`;
           speakZh(c.speech, c.arch.pitch, c.arch.rate);
-          floatToast(`缺貨！貨架沒有${c.want.name}`, '#f09090');
+          floatToast('貨架缺貨！請先補貨', '#f09090');
           return;
         }
-        state.shelfStock[bid]--;
-        const price = state.prices[bid];
+        const price = state.prices[c.want.id];
+        state.shelfStock[c.want.id]--;
         state.gold += price;
         state.todayStats.revenue += price;
         state.todayStats.sold++;
         playSound('cash');
-        floatToast(`+${price} 金幣（售出${c.want.name}）`, '#8ad9b5');
-        addReview(c.name, 5, `${c.want.name}好吃，店內暖光氣氛超棒！`);
+        floatToast(`售出 ${c.want.name} +$${price}`, '#8ad9b5');
+        addReview(c.name, 5, `${c.want.name}好好吃，結帳也很親切！`);
         removeCustomer(idx);
         sync3DShelves();
         updateHUD();
@@ -1389,37 +1061,48 @@
           if (!def) return;
           const mesh = buildRealisticHuman({
             archetype: 'man',
-            skinColor: 0xe5b899,
-            hairColor: 0x2a1d15,
-            shirtColor: def.color,
+            shirtColor: 0x4d9174,
             isStaff: true,
-            heightScale: 1.0
+            heightScale: 0.98
           });
-          mesh.position.set(-2.5 + idx * 2.1, 0, -0.8);
+          mesh.position.set(-1.5 + idx * 1.4, 0, -2.5);
           scene.add(mesh);
           const tagEl = document.createElement('div');
           tagEl.className = 'staff-tag';
           overlayLabels.appendChild(tagEl);
-          staff3D.push({ def, lv: hs.lv, mesh, tagEl, status: '待命' });
+          staff3D.push({ def, lv: hs.lv, mesh, tagEl, status: `Lv.${hs.lv} 值勤中` });
         });
       }
 
       // ==========================================
-      // 8.5. Multiplayer Co-op (BroadcastChannel)
+      // 8.5. Multiplayer Co-op (PeerJS WebRTC 跨裝置連線)
       // ==========================================
       const myPeerId = 'peer_' + Math.random().toString(36).slice(2, 8);
       let myPeerName = '烘焙師_' + myPeerId.slice(-2).toUpperCase();
-      let mpChannel = null;
+      let peerInstance = null;
+      let isHost = false;
+      let hostConn = null; // 成員連向房主的連線
+      const clientConns = new Map(); // 房主儲存所有成員連線 peerId -> DataConnection
       let mpRoomCode = 'DAWN3D';
       const remotePeers = new Map(); // id -> { name, mesh, tagEl, targetPos, yaw, lastSeen }
       let lastMpStatePush = 0;
 
+      function sendMpMessage(msg) {
+        if (isHost) {
+          clientConns.forEach((conn) => {
+            if (conn && conn.open) conn.send(msg);
+          });
+        } else if (hostConn && hostConn.open) {
+          hostConn.send(msg);
+        }
+      }
+
       function broadcastStateSync() {
-        if (!mpChannel) return;
+        if (!peerInstance) return;
         const now = Date.now();
         if (now - lastMpStatePush < 180) return;
         lastMpStatePush = now;
-        mpChannel.postMessage({ type: 'STATE', sender: myPeerId, payload: state });
+        sendMpMessage({ type: 'STATE', sender: myPeerId, payload: state });
       }
 
       function getInviteUrl() {
@@ -1460,18 +1143,72 @@
         updateInviteLinkUI();
         const list = $('mp-peer-list');
         if (!list) return;
-        list.innerHTML = `<div class="px-2.5 py-1.5 rounded-lg bg-[#35261b] border border-[#8ad9b5]/40 text-[11px] font-bold">🟢 ${myPeerName}（你）</div>`;
+        const roleBadge = peerInstance ? (isHost ? '👑 房主' : '🧑‍🍳 成員') : '⚪ 單人';
+        list.innerHTML = `<div class="px-2.5 py-1.5 rounded-lg bg-[#35261b] border border-[#8ad9b5]/40 text-[11px] font-bold">🟢 ${myPeerName}（你 · ${roleBadge}）</div>`;
         remotePeers.forEach((p) => {
-          list.innerHTML += `<div class="px-2.5 py-1.5 rounded-lg bg-[#2a1d15] border border-[#c99b63]/30 text-[11px] font-bold">🧑‍🍳 ${p.name}（連線中）</div>`;
+          list.innerHTML += `<div class="px-2.5 py-1.5 rounded-lg bg-[#2a1d15] border border-[#c99b63]/30 text-[11px] font-bold">🧑‍🍳 ${p.name}（已連線）</div>`;
         });
       }
 
-      function leaveMpRoom() {
-        if (mpChannel) {
-          mpChannel.postMessage({ type: 'LEAVE', sender: myPeerId });
-          mpChannel.close();
-          mpChannel = null;
+      function handleIncomingMpData(msg, sourceConn) {
+        if (!msg || msg.sender === myPeerId) return;
+        // 房主負責轉發給其他所有成員
+        if (isHost) {
+          clientConns.forEach((c) => {
+            if (c !== sourceConn && c.open) c.send(msg);
+          });
         }
+        if (msg.type === 'POS') {
+          let p = remotePeers.get(msg.sender);
+          if (!p) {
+            const shirtCols = [0x4c9174, 0x6c88b8, 0xc97b74, 0xc9964f];
+            const mesh = buildRealisticHuman({
+              archetype: 'man',
+              skinColor: 0xe5b899,
+              hairColor: 0x2a1d15,
+              shirtColor: shirtCols[remotePeers.size % shirtCols.length],
+              hairStyle: 'short',
+              isStaff: true,
+              heightScale: 1.0
+            });
+            mesh.position.set(msg.x, 0, msg.z);
+            scene.add(mesh);
+            const tagEl = document.createElement('div');
+            tagEl.className = 'staff-tag';
+            overlayLabels.appendChild(tagEl);
+            p = { name: msg.name || '夥伴', mesh, tagEl, targetPos: new THREE.Vector3(msg.x, 0, msg.z), yaw: msg.yaw || 0, lastSeen: Date.now() };
+            remotePeers.set(msg.sender, p);
+            floatToast(`👋 ${p.name} 加入了麵包坊！`, '#8ad9b5');
+            renderMpUI();
+          }
+          p.name = msg.name || p.name;
+          p.targetPos.set(msg.x, 0, msg.z);
+          p.yaw = msg.yaw || 0;
+          p.lastSeen = Date.now();
+        } else if (msg.type === 'STATE' && msg.payload) {
+          state = { ...createDefaultState(), ...msg.payload };
+          floorMat.map = makeFloorTexture(state.floorStyle);
+          floorMat.needsUpdate = true;
+          sync3DShelves(); syncStaff3D(); renderGuide(); updateHUD();
+        } else if (msg.type === 'LEAVE') {
+          const p = remotePeers.get(msg.sender);
+          if (p) {
+            scene.remove(p.mesh); p.tagEl.remove(); remotePeers.delete(msg.sender);
+            renderMpUI();
+          }
+        }
+      }
+
+      function leaveMpRoom() {
+        if (peerInstance) {
+          try { sendMpMessage({ type: 'LEAVE', sender: myPeerId }); } catch {}
+          clientConns.forEach((c) => { try { c.close(); } catch {} });
+          clientConns.clear();
+          if (hostConn) { try { hostConn.close(); } catch {} hostConn = null; }
+          try { peerInstance.destroy(); } catch {}
+          peerInstance = null;
+        }
+        isHost = false;
         remotePeers.forEach((p) => { scene.remove(p.mesh); p.tagEl.remove(); });
         remotePeers.clear();
         $('btn-mp-leave').classList.add('hidden');
@@ -1481,73 +1218,78 @@
 
       function joinMpRoom(room, name) {
         leaveMpRoom();
-        mpRoomCode = (room || 'DAWN3D').trim().toUpperCase();
+        mpRoomCode = (room || 'DAWN3D').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+        if (!mpRoomCode) mpRoomCode = 'DAWN3D';
         myPeerName = (name || '烘焙師').trim();
-        if (!('BroadcastChannel' in window)) {
-          $('mp-status-text').textContent = '此瀏覽器不支援 BroadcastChannel';
+        if (typeof Peer === 'undefined') {
+          $('mp-status-text').textContent = '連線元件載入失敗，請檢查網路連線';
           return;
         }
-        mpChannel = new BroadcastChannel('dawn_bakery_mp_' + mpRoomCode);
-        mpChannel.onmessage = (ev) => {
-          const msg = ev.data;
-          if (!msg || msg.sender === myPeerId) return;
-          if (msg.type === 'POS') {
-            let p = remotePeers.get(msg.sender);
-            if (!p) {
-              const shirtCols = [0x4c9174, 0x6c88b8, 0xc97b74, 0xc9964f];
-              const mesh = buildRealisticHuman({
-                archetype: 'man',
-                skinColor: 0xe5b899,
-                hairColor: 0x2a1d15,
-                shirtColor: shirtCols[remotePeers.size % shirtCols.length],
-                hairStyle: 'short',
-                isStaff: true,
-                heightScale: 1.0
+        const hostId = 'dawn-bakery-room-' + mpRoomCode;
+        $('mp-status-text').textContent = `正在連線房間 ${mpRoomCode}...`;
+
+        // 嘗試以房主 ID 建立房間
+        const pHost = new Peer(hostId, { debug: 0 });
+        peerInstance = pHost;
+
+        pHost.on('open', () => {
+          isHost = true;
+          $('btn-mp-leave').classList.remove('hidden');
+          $('mp-status-text').textContent = `👑 已建立房間：${mpRoomCode}（等待朋友輸入房號加入）`;
+          renderMpUI();
+        });
+
+        pHost.on('connection', (conn) => {
+          conn.on('open', () => {
+            clientConns.set(conn.peer, conn);
+            conn.send({ type: 'STATE', sender: myPeerId, payload: state });
+            conn.send({ type: 'POS', sender: myPeerId, name: myPeerName, x: camera.position.x, z: camera.position.z, yaw });
+          });
+          conn.on('data', (data) => handleIncomingMpData(data, conn));
+          conn.on('close', () => clientConns.delete(conn.peer));
+        });
+
+        pHost.on('error', (err) => {
+          // 如果房號已被使用，改以「成員」身分連向房主
+          if (err && err.type === 'unavailable-id') {
+            try { pHost.destroy(); } catch {}
+            const pClient = new Peer(undefined, { debug: 0 });
+            peerInstance = pClient;
+            isHost = false;
+
+            pClient.on('open', () => {
+              const conn = pClient.connect(hostId, { reliable: true });
+              hostConn = conn;
+              conn.on('open', () => {
+                $('btn-mp-leave').classList.remove('hidden');
+                $('mp-status-text').textContent = `✅ 已加入房間：${mpRoomCode}（連線成功！）`;
+                conn.send({ type: 'POS', sender: myPeerId, name: myPeerName, x: camera.position.x, z: camera.position.z, yaw });
+                renderMpUI();
               });
-              mesh.position.set(msg.x, 0, msg.z);
-              scene.add(mesh);
-              const tagEl = document.createElement('div');
-              tagEl.className = 'staff-tag';
-              overlayLabels.appendChild(tagEl);
-              p = { name: msg.name || '夥伴', mesh, tagEl, targetPos: new THREE.Vector3(msg.x, 0, msg.z), yaw: msg.yaw || 0, lastSeen: Date.now() };
-              remotePeers.set(msg.sender, p);
-              floatToast(`👋 ${p.name} 加入了麵包坊！`, '#8ad9b5');
-              renderMpUI();
-            }
-            p.name = msg.name || p.name;
-            p.targetPos.set(msg.x, 0, msg.z);
-            p.yaw = msg.yaw || 0;
-            p.lastSeen = Date.now();
-          } else if (msg.type === 'STATE' && msg.payload) {
-            state = { ...createDefaultState(), ...msg.payload };
-            floorMat.map = makeFloorTexture(state.floorStyle);
-            floorMat.needsUpdate = true;
-            sync3DShelves(); syncStaff3D(); renderGuide(); updateHUD();
-          } else if (msg.type === 'LEAVE') {
-            const p = remotePeers.get(msg.sender);
-            if (p) {
-              scene.remove(p.mesh); p.tagEl.remove(); remotePeers.delete(msg.sender);
-              renderMpUI();
-            }
+              conn.on('data', (data) => handleIncomingMpData(data, conn));
+              conn.on('close', () => {
+                $('mp-status-text').textContent = '與房主斷線，請重新加入';
+              });
+            });
+            pClient.on('error', () => {
+              $('mp-status-text').textContent = '連線失敗，請確認房號或稍後再試';
+            });
+          } else {
+            $('mp-status-text').textContent = '連線發生錯誤，請稍後再試';
           }
-        };
-        $('btn-mp-leave').classList.remove('hidden');
-        $('mp-status-text').textContent = `已連線房間：${mpRoomCode}（請開新分頁同房代碼遊玩）`;
-        mpChannel.postMessage({ type: 'POS', sender: myPeerId, name: myPeerName, x: camera.position.x, z: camera.position.z, yaw });
-        broadcastStateSync();
-        renderMpUI();
+        });
       }
 
       setInterval(() => {
-        if (!mpChannel) return;
-        mpChannel.postMessage({ type: 'POS', sender: myPeerId, name: myPeerName, x: camera.position.x, z: camera.position.z, yaw });
+        if (!peerInstance) return;
+        sendMpMessage({ type: 'POS', sender: myPeerId, name: myPeerName, x: camera.position.x, z: camera.position.z, yaw });
         const now = Date.now();
         remotePeers.forEach((p, id) => {
-          if (now - p.lastSeen > 4500) {
+          if (now - p.lastSeen > 5500) {
             scene.remove(p.mesh); p.tagEl.remove(); remotePeers.delete(id); renderMpUI();
           }
         });
-      }, 120);
+      }, 150);
 
       // ==========================================
       // 9. Baking Loop, News Ticker & Guide UI
